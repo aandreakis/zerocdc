@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+source: { type: postgres, url_env: SOURCE_URL }
+hub:
+  state_dir: .local/search
+  interval_ms: 5000
+tables:
+  - name: public.orders
+    key: id
+    columns: { status: text, amount: int, day: date }
+    routes:
+      - id: search
+        sink: opensearch
+        url_env: SEARCH_URL
+        target: orders_demo
+        deletes: preserve
+        # force_refresh_every: 24h

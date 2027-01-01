@@ -1,0 +1,86 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[
+  x=1cm, y=1cm, font=\sffamily\footnotesize,
+  pg/.style={draw, minimum width=3.8mm, minimum height=3.4mm, inner sep=0pt, line width=0.4pt},
+  chg/.style={pg, fill=black!72, draw=black!72, text=white},
+  unc/.style={pg, fill=black!10, draw=black!50},
+  sto/.style={pg, fill=black!30, draw=black, line width=0.9pt},
+  inv/.style={pg, fill=white, draw=black!75},
+  lab/.style={anchor=west, align=left, inner sep=0pt},
+  cut/.style={draw=black!60, dash pattern=on 3pt off 2pt, line width=0.6pt},
+  flow/.style={-{Stealth[length=2mm,width=1.6mm]}, line width=0.7pt, black!75}
+]
+
+% stalled-reader band
+\begin{scope}[on background layer]
+  \fill[black!5] (0,1.15) rectangle (14.5,3.0);
+\end{scope}
+
+% headers
+\node[font=\footnotesize\bfseries] at (4.85,4.8) {96 keys change};
+\node[font=\footnotesize\bfseries] at (9.25,4.8) {No more edits};
+\node[font=\footnotesize\itshape] at (7.05,4.8) {cut 1};
+\node[font=\footnotesize\itshape] at (11.4,4.8) {cut 2};
+\node[lab, font=\footnotesize\bfseries] at (12.16,4.8) {Totals};
+
+% cuts
+\draw[cut] (7.05,1.15) -- (7.05,4.6);
+\draw[cut] (11.4,1.15) -- (11.4,4.6);
+
+% row labels
+\node[lab] at (0.1,4.15) {\textbf{Shared scan}\\9 calls per pass};
+\node[lab] at (0.1,3.4)  {\textbf{Four healthy}\\readers};
+\node[lab] at (0.1,2.2)  {\textbf{Fifth reader}\\stalled by a lock\\in pass 1};
+
+% shared scan strips: upper key query plus 8 pages
+\node[inv] at (3.09,4.15) {U};
+\foreach \k in {1,...,6} \node[chg] at (2.9+0.44*\k+0.19,4.15) {\k};
+\foreach \k in {7,8}     \node[unc] at (2.9+0.44*\k+0.19,4.15) {\k};
+\node[inv] at (7.49,4.15) {U};
+\foreach \k in {1,...,8} \node[unc] at (7.3+0.44*\k+0.19,4.15) {\k};
+
+% healthy readers
+\foreach \k in {1,...,6} \node[chg] at (2.9+0.44*\k+0.19,3.4) {};
+\node[anchor=west] at (5.98,3.4) {96};
+\node[text=black!60] at (9.25,3.4) {nothing new to publish};
+
+% fifth reader, pass 1: lock, three stored pages, obligation
+\begin{scope}[shift={(3.09,2.56)}]
+  \draw[line width=1.1pt, black!75] (-0.075,0.02) -- (-0.075,0.1)
+       arc[start angle=180, end angle=0, radius=0.075] -- (0.075,0.02);
+  \fill[black!75, rounded corners=0.5pt] (-0.13,-0.16) rectangle (0.13,0.03);
+\end{scope}
+\foreach \k in {1,2,3} \node[sto] at (2.9+0.44*\k+0.19,2.6) {};
+\node[draw=black, line width=0.9pt, dash pattern=on 3pt off 1.5pt, fill=white,
+      align=center, minimum width=21.4mm, minimum height=7mm, inner sep=1pt]
+      (obl) at (5.73,2.6) {full recovery\\obligation};
+\node at (3.97,1.98) {3 pages held};
+\node at (4.85,1.45) {96 keys behind};
+
+% fifth reader, pass 2: replay, then fresh full recovery scan
+\foreach \k in {1,2,3} \node[chg] at (7.3+0.44*\k+0.19,2.6) {};
+\node[anchor=west] at (9.06,2.6) {replay 48};
+\node[inv] (r0) at (7.49,1.98) {U};
+\foreach \k in {1,2,3}   \node[unc] at (7.3+0.44*\k+0.19,1.98) {};
+\foreach \k in {4,5,6}   \node[chg] at (7.3+0.44*\k+0.19,1.98) {};
+\foreach \k in {7,8}     \node[unc] at (7.3+0.44*\k+0.19,1.98) {};
+\node at (9.25,1.45) {9 extra recovery calls};
+\draw[flow] (obl.east) to[out=0, in=180] (r0.west);
+
+% totals
+\node[lab] at (11.85,4.15) {18 + 9 calls};
+\node[lab] at (11.85,3.4)  {96 each};
+\node[lab, font=\footnotesize\bfseries] at (11.85,2.6) {176 = 48 + 128};
+\node[lab] at (11.85,1.98) {80 extra writes};
+\node[pg, fill=white, draw=black!70, dash pattern=on 1.5pt off 1pt] (f) at (12.04,1.45) {};
+\draw[black!70, line width=0.5pt] (f.south west) -- (f.north east) (f.north west) -- (f.south east);
+\node[lab] at (12.33,1.45) {16 failed items\\excluded};
+
+% legend
+\node[chg] at (0.29,0.6) {};  \node[lab] at (0.58,0.6) {changed or needed};
+\node[unc] at (3.69,0.6) {};  \node[lab] at (3.98,0.6) {unchanged or repeated};
+\node[sto] at (7.60,0.6) {};  \node[lab] at (7.89,0.6) {stored pending page};
+\node[inv] at (11.20,0.6) {U}; \node[lab] at (11.49,0.6) {upper key query};
+\end{tikzpicture}
+\end{equation*}}

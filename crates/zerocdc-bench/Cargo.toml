@@ -1,0 +1,29 @@
+[package]
+name = "zerocdc-bench"
+default-run = "zerocdc-bench"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "zerocdc-bench"
+path = "src/main.rs"
+
+[features]
+bench-clocks = ["zerocdc/bench-clocks"]
+
+[dependencies]
+rustix = { version = "1.1", features = ["time"] }
+zerocdc = { path = "../zerocdc", features = ["adapter-drills"] }
+clap.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+mysql_async.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,71 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  every node/.style={inner sep=1pt},
+  panel/.style={x=0.0541667cm, y=0.85cm},
+  guide/.style={draw=black!18, line width=0.2pt},
+  axis/.style={draw=black, line width=0.4pt},
+  resp/.style={draw=black, line width=0.45pt, line cap=round, line join=round},
+  svc/.style={draw=black!46, line width=1.1pt, line cap=round, line join=round},
+]
+\useasboundingbox (-1.15,-0.95) rectangle (13.85,5.9);
+
+% Aligned frames: decade guides, ticks and axes (y unit = one decade, y = log10(ms) + 1)
+\foreach \px in {0,7} {
+  \begin{scope}[panel, xshift=\px cm]
+    \foreach \d in {0,...,5} {
+      \draw[guide] (0,\d) -- (120,\d);
+      \draw[axis] (0,\d) -- ++(-2pt,0pt);
+    }
+    \foreach \s in {0,20,...,120} {
+      \draw[axis] (\s,0) -- ++(0pt,-2pt);
+      \node[anchor=north] at ([yshift=-2.5pt]\s,0) {\s};
+    }
+    \draw[axis] (0,5) -- (0,0) -- (120,0);
+  \end{scope}
+}
+
+% Shared y tick labels and axis titles
+\begin{scope}[panel]
+  \foreach \d/\lab in {0/0.1,1/1,2/10,3/100,4/{1,000},5/{10,000}}
+    \node[anchor=east] at ([xshift=-3pt]0,\d) {\lab};
+\end{scope}
+\node[rotate=90] at (-0.95,2.125) {p95 latency (ms, log scale)};
+\node[anchor=north] at (6.75,-0.55) {Scheduled arrival in seconds, grouped by second};
+
+% Panel titles
+\node[anchor=south west, inner xsep=0pt] at (0,4.35) {(a) Writer only};
+\node[anchor=south west, inner xsep=0pt] at (7,4.35) {(b) Writer during a source scan};
+
+% Panel (a) data: service band first, response line on top
+\begin{scope}[panel]
+  \foreach \t/\v [count=\n, evaluate=\v as \y using log10(\v)+1,
+      remember=\t as \tp (initially 0), remember=\y as \yp (initially 0)]
+    in \WriterService {\ifnum\n>1 \draw[svc] (\tp,\yp) -- (\t,\y);\fi}
+  \foreach \t/\v [count=\n, evaluate=\v as \y using log10(\v)+1,
+      remember=\t as \tp (initially 0), remember=\y as \yp (initially 0)]
+    in \WriterResponse {\ifnum\n>1 \draw[resp] (\tp,\yp) -- (\t,\y);\fi}
+\end{scope}
+
+% Panel (b) data: service band first, response line on top
+\begin{scope}[panel, xshift=7cm]
+  \foreach \t/\v [count=\n, evaluate=\v as \y using log10(\v)+1,
+      remember=\t as \tp (initially 0), remember=\y as \yp (initially 0)]
+    in \ScanService {\ifnum\n>1 \draw[svc] (\tp,\yp) -- (\t,\y);\fi}
+  \foreach \t/\v [count=\n, evaluate=\v as \y using log10(\v)+1,
+      remember=\t as \tp (initially 0), remember=\y as \yp (initially 0)]
+    in \ScanResponse {\ifnum\n>1 \draw[resp] (\tp,\yp) -- (\t,\y);\fi}
+\end{scope}
+
+% Key doubling as a timing schematic
+\draw[resp, line cap=butt, {Bar[width=3.5pt]}-{Bar[width=3.5pt]}] (0,5.55) -- (5.1,5.55);
+\node[anchor=west] at (5.25,5.55) {Response from schedule $\rightarrow$ completion};
+\draw[black!55, line width=0.3pt, dash pattern=on 0.6pt off 1.2pt] (0,5.12) -- (3.9,5.12);
+\node[fill=white] at (1.95,5.12) {Waiting to issue};
+\draw[svc, line cap=butt] (3.9,5.12) -- (5.1,5.12);
+\node[anchor=west] at (5.25,5.12) {Service from client start $\rightarrow$ completion};
+\node[anchor=east, align=right] at (13.5,5.33)
+  {1,000 updates/s offered\\one 120 s run each};
+\end{tikzpicture}
+\end{equation*}}

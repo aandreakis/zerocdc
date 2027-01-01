@@ -1,0 +1,109 @@
+\section{Rollout and resource sizing}\label{sec:migration}
+
+Migrating a service that already writes to both a primary
+database and a downstream store such as a search index
+requires accounting for more than the code in the request
+handler. Background retry queues or older worker processes
+may still hold pending updates for the sink whose delayed
+arrival would overwrite newer copied rows without changing
+the primary. For a new deployment, starting with one table and a
+dedicated validation target lets teams check representative
+queries and primary read load before switching readers.
+Teams migrating an existing sink in place can run a
+read-only \emph{audit} first to measure missing rows,
+incorrect values and (on mirror routes) extra keys before
+attempting any repair.
+
+Before handing write ownership of an existing sink to the
+hub, operators should retire earlier writers and drain
+outstanding retries so delayed dual writes cannot race
+ongoing delivery. Starting under the default
+\emph{preserve} policy avoids deleting sink rows while
+target ownership is still being verified, after which a
+\emph{Refresh} repairs changes that reached the sink during
+the transition. Enabling \emph{mirror} deletions later
+requires confirming both that the source owns the dedicated
+target and that the deletion count predicted by
+\emph{audit} fits within the route's configured safeguards.
+
+\subsection{Restarting the hub and losing its local state}
+
+Restarting the hub with its SQLite database intact preserves
+pending writes, remembered fingerprints, deletion
+allowances and recovery progress. Because a crash during a
+request leaves no local record of whether the sink applied
+that batch before the process exited, the hub marks any
+surviving attempt uncertain and verifies readback on retry.
+An operator command can clear a route hold and reset its
+conflict count once the underlying fault is fixed. By
+contrast, an exhausted deletion allowance requires an
+explicit budget decision and an empty-source hold clears
+only after a non-empty primary read.
+
+Losing the SQLite database erases the hub's record of what
+it has already observed, which writes remain unfinished and
+how much deletion budget has been spent, so a normal
+startup refuses to create a missing store without explicit
+initialization. Restoring an older backup of the store
+carries a similar risk because stale fingerprints can cause
+scans to skip rows changed after the backup while outdated
+queues or counters replay superseded writes or re-spend a
+deletion allowance. Since an older SQLite file remains
+structurally valid on disk, the hub cannot detect a
+filesystem rollback automatically, so operators recovering
+from a lost or restored store should stop any earlier hub
+instance, reinitialize local state for the authorized
+target scope and perform a fresh initial copy.
+
+\subsection{Scan cadence and local storage}
+
+Background scanning meets a staleness bound only when the
+hub can revisit the table inside that interval, trading
+faster scan rates against extra primary read load. To keep that load
+predictable, the hub throttles background scans under
+per-table and global call-rate and byte-rate limits. Its
+byte meter estimates decoded row payload sizes rather than
+physical disk reads, buffer-pool misses or database CPU
+usage, so database-side resource limits remain advisable on
+shared primaries. When operators configure a dedicated call
+budget for key-only hints, those hint lookups follow that
+call budget and bypass the background scan's byte meter.
+
+In an idealized serialized-row model with \(N > 0\) stable
+rows of at least \(w\) bytes each, pages of \(L\) rows are
+read under caps of \(c\) calls per second and \(b\) decoded
+bytes per second. With no missing remembered keys, the
+minimum delay in seconds after a page of \(n\) rows
+(including framing overhead) is
+\[
+  s(n) = \max\{1/c,\ (n(w+1)+1)/b\}.
+\]
+Across \(P = \lceil N/L \rceil\) pages, the final page
+cannot start earlier than \(1/c + (P - 1)s(L)\), after
+which the larger of the final page's delay and the
+configured pause separates consecutive pass starts. At
+defaults of 256 rows per page, 10 calls per second, 8~MB
+per second and a 60-second pause, scanning 2.5~million
+2,000-byte rows takes at least 1,036 seconds between pass
+starts (and at least 9,825 seconds at 25~million rows).
+
+Local fingerprint storage grows linearly with key count
+\(N\) and sink count \(R\), independent of source row
+width once rows are hashed. Raw 32-byte SHA-256 digests
+occupy \(D_{\text{digest}} = 32NR\) bytes: 80~MB for one
+sink at 2.5~million rows (240~MB across three sinks,
+400~MB across five) and 800~MB for one sink at 25~million
+rows, exceeding the default 409.6~MiB main-database limit
+(80\% of a 512~MiB store budget). Multi-million-row
+deployments across several sinks therefore require raising
+the store budget and keeping extra disk headroom because
+SQLite applies its journal limit on WAL reset rather than
+capping active WAL growth. In our three-sink, 100,000-row,
+17-column benchmark (Section~\ref{sec:v2bench}), the
+compacted store used 15.97~MB post-shutdown (159.7~B per
+source row) and 20.54~MB live with 4.57~MB of active WAL
+frames. On ClickHouse, a full-table recovery pass over
+\(N\) rows appends up to \(N\) new versioned tuples, so
+uncompacted capacity for \(H\) additional tuples fits at
+most \(\lfloor H/N \rfloor\) full rewrites between
+background merges.

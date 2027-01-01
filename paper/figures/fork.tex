@@ -1,0 +1,41 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas,
+  a/.style={->, line width=.65pt, draw=black!88, rounded corners=2pt},
+  nodebox/.style={draw=black!55, line width=.5pt, rounded corners=2pt, fill=white, minimum height=1.06cm, align=center},
+  dark/.style={zc/cell, fill=black!75, text=white}]
+\node[zc/txt, zc/head] at (0.1,4.77) {Before};
+\node[zc/txt, zc/head] at (3.55,4.77) {Refresh search alone};
+\node[zc/txt, zc/head] at (8.2,4.77) {Next shared read};
+\node[zc/txt, zc/head] at (11.9,4.77) {Record work};
+\draw[draw=black!60, line width=.5pt, rounded corners=2pt] (.10,1.08) rectangle (3.25,4.22);
+\draw[draw=black!60, line width=.5pt, fill=black!4, rounded corners=2pt] (3.55,1.08) rectangle (7.21,4.22);
+% Each route keeps its own baseline digest. Only the values the Refresh changed are bold or dark.
+\foreach \x/\w/\l/\s/\d/\p in {.10/3.15/.27/2.0/2.78/A,3.55/3.66/3.75/5.75/6.55/\textbf{B}}{
+  \node at (\x+\w/2,3.71) {Primary \p};
+  \draw[zc/divider] (\x+.15,3.29)--(\x+\w-.15,3.29);
+  \node[zc/note] at (\s,2.95) {sink};
+  \node[zc/note] at (\d,2.95) {digest};
+  \node[zc/txt] at (\l,2.38) {Replica};
+  \node[zc/txt] at (\l,1.68) {Search};
+  \node at (\s,2.38) {A};
+  \node at (\d,2.38) {A};
+}
+\node at (2.0,1.68) {A};
+\node at (2.78,1.68) {A};
+\node at (5.75,1.68) {\textbf{B}};
+\node[dark] (null) at (6.55,1.68) {dirty};
+\draw[a] (3.25,2.38)--(3.55,2.38);
+\node[zc/hero, rounded corners=1pt, inner sep=4pt, anchor=west] (rev) at (3.55,.55){Search must revisit the key};
+\draw[draw=black!70, line width=.5pt] (null.south)--(null.south |- rev.north);
+\foreach \y/\event/\compare/\todo/\why/\n in {3.62/B persists/differs from A/B to both/replica needs B/u,1.55/A returns/equal for replica/A to search/search needs A/l}{
+  \node[nodebox, minimum width=2.96cm] (q\n) at (9.68,\y) {\textbf{\event}\\\compare};
+  \draw[a] (7.21,2.66)--(7.69,2.66)|-(q\n.west);
+  \node[nodebox, minimum width=3.18cm, fill=black!5] (r\n) at (13.49,\y){\textbf{\todo}\\\why};
+  \draw[a] (q\n)--(r\n);
+}
+% The dirty digest of search alone forces the lower branch despite equality.
+\draw[->, densely dashed, draw=black!70, line width=.6pt] (rev.east) -| node[zc/note, pos=.3, below=2pt] {forces delivery despite equality} (rl.south);
+\node[zc/txt] at (0.1,.55) {A = pending, B = paid};
+\end{tikzpicture}
+\end{equation*}}

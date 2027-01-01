@@ -1,0 +1,3057 @@
+[
+  {
+    "baseline": [],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "unbound",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "seed",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "scan",
+      "last": 1
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 1,
+      "owner": "ordinary"
+    },
+    "phase": "seed",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": []
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": []
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "ready",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "selected",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 1,
+      "owner": "forced"
+    },
+    "phase": "selected",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "armed",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "insert",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 1,
+      "owner": "ordinary"
+    },
+    "phase": "insert",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 1,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "insert",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 1,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 2,
+      "owner": "ordinary"
+    },
+    "phase": "insert",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "observed",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "point",
+      "last": 1
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": true,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 1,
+      "owner": "forced"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 1,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "gap",
+      "k": 2,
+      "owner": "forced"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "absent",
+      "k": 2,
+      "owner": "forced"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 1,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": false,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 2,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": false,
+          "state": "sent"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 2,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": false,
+          "state": "applied"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 2,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": false,
+          "state": "published"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 2,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 2,
+      "kind": "recovery",
+      "last": 2
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": [
+          1
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "no",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "gone",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 1,
+      "owner": "ordinary"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 1,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 1,
+      "kind": "scan",
+      "last": 2
+    },
+    "key": 2,
+    "page": {
+      "answer": "live",
+      "k": 2,
+      "owner": "ordinary"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [
+      2
+    ],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "waiting"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "sent"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "applied"
+        },
+        "visible": [
+          1
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 2,
+          "live": true,
+          "state": "published"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  },
+  {
+    "baseline": [
+      1,
+      2
+    ],
+    "busy": "managed",
+    "follow": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "key": 2,
+    "page": {
+      "answer": "empty",
+      "k": 0,
+      "owner": "none"
+    },
+    "phase": "back",
+    "recover": false,
+    "restarted": "afterRecovery",
+    "revisit": [],
+    "route": {
+      "managed": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      },
+      "preserve": {
+        "effect": [
+          1,
+          2
+        ],
+        "slot": {
+          "k": 0,
+          "live": false,
+          "state": "idle"
+        },
+        "visible": [
+          1,
+          2
+        ]
+      }
+    },
+    "task": {
+      "cursor": 0,
+      "kind": "none",
+      "last": 0
+    },
+    "unchecked": false
+  }
+]

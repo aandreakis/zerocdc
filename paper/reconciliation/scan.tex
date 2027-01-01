@@ -1,0 +1,161 @@
+\section{Shared primary-key scanning}\label{sec:scan}
+
+Without source-log access, the hub detects both updates and deletions
+by comparing each ordered primary-key page from the source against
+the keys it already remembers in that range. If earlier passes over
+\id{orders} recorded keys~1 to~10 and the next query over that range
+returns keys~1, 2, 3, 5, 6, 8, 9 and~10, the eight returned rows
+supply the latest column values for the sinks while the comparison
+against remembered keys flags~4 and~7 as missing. Before treating
+either missing key as deleted, the hub issues direct primary-key
+lookups for~4 and~7 at the primary so a concurrent modification or
+reinsertion while the page was read does not produce a false
+deletion.
+
+Remembering previously observed keys also matters beyond the current
+tail of the table. If deletions lower the primary's largest live key
+from~920 to~900, a pass that stopped at the current maximum of~900
+would never inspect what happened to key~920. At the start of each
+pass, the hub therefore pins an inclusive upper bound equal to the
+larger of the primary's current maximum key and the highest key still
+remembered for any participating sink. Fixing this bound up front
+covers tail deletions and guarantees that the pass does not chase
+newly appended keys above the bound indefinitely, leaving those newer
+keys for the following pass.
+
+\subsection{Reading a page under concurrent writes}
+
+On a large table, loading every remembered key into memory at once
+would be impractical, so the hub streams both sequences in
+primary-key order by reading up to \(L\) rows from the source and up
+to \(L\) distinct remembered keys from SQLite in each step. For a
+step size of \(L=2\) where the primary returns keys~3 and~9, if
+SQLite holds only remembered key~7 in the remaining range, neither
+page has hidden entries below~9, allowing the hub to process keys~3,
+7 and~9, verify missing key~7 directly at the primary and advance
+strictly above~9. When SQLite instead returns a full page with keys~4 and~7, key~8
+could sit on the next local page. Advancing straight to~9 would
+skip~8, so the hub stops the step at~7 and resumes both streams
+strictly above~7.
+
+In general, any stream that fills its page of \(L\) entries may have
+additional keys immediately after its last returned element. When
+neither page is full, the hub has reached the end of both streams.
+Otherwise it sets the step's inclusive endpoint to the minimum of the
+last keys across all full pages, ensuring that no unprocessed key in
+either stream lies at or below the chosen endpoint. When both pages
+are full and contain disjoint keys, the larger of the two final keys
+falls outside that endpoint, so one step processes at most \(2L-1\)
+distinct keys. In SQLite, the local stream merges remembered keys across all
+participating routes on that table, counting shared keys once.
+Deduplicating before applying the limit \(L\) ensures duplicate
+per-sink entries never make an unexhausted stream look shorter than
+\(L\).
+Continuing strictly above the last processed key also avoids
+computing a domain successor at maximum integer bounds or over text
+keys. Ordered stream comparison likewise underlies snapshot
+differencing~\cite{labio1996} and shared scans in online index
+construction~\cite{mohan1992}, extended here to merge a live,
+concurrently updated source table with independent per-sink key sets.
+
+Because each source page executes as an independent short read,
+consecutive pages can reflect different instants. A row inserted
+behind the cursor waits until the next pass, whereas a key missing
+from a range page always receives a fresh point lookup in case it was
+reinserted after the page query ran. Pinning the upper bound stops appends above it from prolonging a
+pass. Unbounded ordered domains such as variable-length strings also
+need finite key churn within the remaining range. Otherwise,
+repeated inserts like \state{"a"}, \state{"aa"} and \state{"aaa"}
+below \state{"b"} at page size one could starve progress toward
+\state{"b"}. Finite key domains with strict cursor advancement
+exclude such starvation automatically.
+
+Read errors and unrepresentable values are isolated rather than
+treated as absences. An incomplete or failed source query leaves the
+scan cursor unchanged for retry, while individual rows containing
+values that a sink cannot represent are isolated and reported per
+key so healthy rows continue flowing. If a whole-table read ever
+returns empty, the hub immediately engages the empty-source deletion
+guard described in Section~\ref{sec:delete} before any removal can be
+queued, preventing an empty view or misconfigured filter from draining
+a mirror.
+
+\subsection{Remembering what each sink needs}\label{sec:admit}
+
+Updating remembered fingerprints separately from queued sink writes
+would break crash recovery: if the hub recorded a new fingerprint for
+an order that changed to \state{paid} and crashed before persisting
+OpenSearch's pending update, a restart re-reading \state{paid} from
+the primary would see a matching fingerprint and skip OpenSearch
+while the index still held \state{pending}. To prevent that gap, the
+hub commits updated per-sink fingerprints, pending sink writes and
+scan cursor progress together in a single SQLite transaction,
+keeping all remote source queries and sink writes outside that
+transaction so network latency never holds the local database lock.
+
+For each sink, the hub stores a SHA-256 fingerprint computed over the canonical
+typed encoding of only the columns mapped to its route, so changes to
+columns used solely by an analytical warehouse do not trigger writes
+to a search index. Assuming no hash collisions among distinct column
+encodings encountered in operation, a bootstrapped route skips any
+live row whose fingerprint matches the stored per-sink digest unless
+the key is marked \emph{dirty} or lies inside a pending or active
+recovery range after an ambiguous delivery timeout, queue overflow or
+single-sink repair (Sections~\ref{sec:delivery}
+and~\ref{sec:repair}).
+
+Observing a live row clears any prior absence suspicion for that key,
+whereas confirmed absence at the primary follows the route's deletion
+policy. On a preserving route, the hub leaves any batch already in
+flight to resolve, cancels any unsent waiting update and deletes the
+remembered fingerprint so that if the application later reinserts the
+same key with identical column values, the next pass propagates the
+reinsertion instead of suppressing it as unchanged. On read-mostly pages with no fingerprint or queue changes, the hub
+checkpoints its cursor only every few pages to reduce SQLite sync
+overhead. It relies on idempotent re-reads of those clean pages
+after a crash and commits immediately whenever state changes or a
+pass completes.
+
+\subsection{Adding a new sink}
+
+Attaching a new sink to a running hub leaves existing delivery
+workers active and schedules an initial full-table recovery scan from
+the start of the table for the new route. If the sink joins while a
+shared scan is already halfway through keys~1 to~1,000 at key~500,
+finishing that partial pass would leave keys~1 to~500 unvisited on
+the shared cursor. The hub therefore records the first full pass that
+starts after the sink joins so no partial pass can mark bootstrap
+complete early, emitting every live row across a clean end-to-end
+sweep while established sinks keep skipping unchanged rows.
+
+This bootstrap tracking persists in SQLite across restarts and
+distinguishes finishing the source scan from draining the new sink's
+work queue and completing any mirror orphan check. Keeping those
+milestones separate lets operators monitor how much queued
+initial-copy delivery remains after the source scan itself has
+wrapped.
+
+\subsection{Optional key-only hints}
+
+When an application updates a row just after the scanner passes its
+key, waiting for the next wrap-around scan can delay propagation by
+almost a full pass interval. Applications that control writes can
+shorten that lag by sending the table name and changed primary key to
+the hub after committing. Carrying no column values in the hint keeps
+the primary authoritative: even if hints arrive late or out of order,
+the hub queries the primary for the current committed row and shares
+that single read-back across every attached sink. Below its
+configured hint call budget, individual hints trigger immediate point
+lookups for low latency, whereas during write bursts the hub
+deduplicates pending keys in memory and batches up to one page of keys (256 by default) into a
+single primary-key lookup so read-back query rate stays bounded
+rather than growing one-for-one with writes.
+
+Because hints add primary reads on demand, can be dropped and may
+be absent for uninstrumented writers, direct SQL edits or hard
+deletes, background primary-key scanning remains mandatory to ensure
+eventual convergence and deletion detection. Rows fetched via hints
+pass through the same per-sink fingerprint comparison and durable
+queues as scanned pages, without advancing the scan cursor or
+crediting initial-copy progress because out-of-order point reads
+establish nothing about unvisited keys in surrounding ranges.

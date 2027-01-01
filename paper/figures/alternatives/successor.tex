@@ -1,0 +1,51 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas,
+  lbl/.style={anchor=west, align=left},
+  rec/.style={draw=black!88, line width=0.6pt, fill=black!11, rounded corners=1pt},
+  msg/.style={->, draw=black!88, line width=0.8pt},
+  done/.style={circle, draw=black!88, fill=white, line width=0.6pt, minimum size=3.2mm, inner sep=0pt}]
+\path[use as bounding box] (0,1.0) rectangle (15,7.0);
+\path[zc/panel] (0.05,4.6) rectangle (14.95,5.95);
+\draw[draw=black!45, line width=0.5pt, densely dotted] (4.9,6.44) -- (4.9,2.15);
+\draw[draw=black!45, line width=0.5pt, densely dotted] (7.0,6.44) -- (7.0,2.15);
+\node[anchor=north] at (4.9,2.12) {read \texttt{paid}};
+\node[anchor=north] at (7.0,2.12) {read \texttt{shipped}};
+\node[lbl] at (0.15,6.65) {\textbf{Source}\\order row};
+\node[lbl] at (0.15,5.6) {\textbf{Hub} waiting};
+\node[lbl] at (0.15,4.95) {\textbf{Hub} attempted};
+\node[lbl] at (0.15,3.6) {\textbf{Search}\\shows};
+\node[lbl] at (0.15,2.5) {\textbf{Replica}\\shows};
+\foreach \aa/\bb/\ff/\vv in {2.7/4.55/white/pending, 4.55/6.65/black!11/paid, 6.65/14.85/black!30/shipped} {
+  \path[draw=black!88, line width=0.6pt, fill=\ff] (\aa,6.44) rectangle (\bb,6.86);
+  \node[zc/lit, anchor=west, inner xsep=0pt] at (\aa+0.16,6.65) {\vv};
+}
+\foreach \aa/\bb/\ff/\vv in {2.7/9.1/white/pending, 9.1/11.95/black!11/paid, 11.95/14.85/black!30/shipped} {
+  \path[draw=black!88, line width=0.6pt, fill=\ff] (\aa,3.39) rectangle (\bb,3.81);
+  \node[zc/lit, anchor=west, inner xsep=0pt] at (\aa+0.16,3.6) {\vv};
+}
+\foreach \aa/\bb/\ff/\vv in {2.7/5.4/white/pending, 5.4/7.7/black!11/paid, 7.7/14.85/black!30/shipped} {
+  \path[draw=black!88, line width=0.6pt, fill=\ff] (\aa,2.29) rectangle (\bb,2.71);
+  \node[zc/lit, anchor=west, inner xsep=0pt] at (\aa+0.16,2.5) {\vv};
+}
+% Slot 11 is attempted. Slot 12 exists from the read of shipped and waits behind 11.
+\path[rec] (5.15,4.77) rectangle (10.1,5.13);
+\node[anchor=west, inner xsep=0pt] at (5.31,4.95) {\texttt{11 paid}};
+\path[rec] (10.5,4.77) rectangle (12.85,5.13);
+\node[anchor=west, inner xsep=0pt] at (10.66,4.95) {\texttt{12 shipped}};
+\path[rec, fill=white, densely dashed] (7.0,5.42) rectangle (10.5,5.78);
+\node[anchor=west, inner xsep=0pt, font=\sffamily\fontsize{8}{9.6}\selectfont] at (7.16,5.6) {\texttt{12 shipped} waits for \texttt{11}};
+\node[done] at (10.3,4.95) {$\checkmark$};
+\node[done] at (13.07,4.95) {$\checkmark$};
+\draw[msg] (5.3,4.77) -- (9.1,3.83);
+% Below the arrow, between the two dotted read lines and clear of the panel edge (4.6).
+\node[text=black!60] at (5.95,4.2) {delayed};
+\draw[msg] (10.02,3.83) -- (10.02,4.75);
+\node[anchor=east] at (9.92,4.3) {receipt \texttt{11}};
+\draw[msg] (10.68,4.77) -- (11.95,3.83);
+\draw[msg] (12.72,3.83) -- (12.72,4.75);
+\node[anchor=west] at (12.82,4.3) {receipt \texttt{12}};
+\draw[->, draw=black!50, line width=0.6pt] (2.7,1.35) -- (14.0,1.35);
+\node[anchor=west, text=black!60] at (14.12,1.35) {time};
+\end{tikzpicture}
+\end{equation*}}

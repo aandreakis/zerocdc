@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+source: { type: http, url_env: HTTP_SOURCE_URL }
+hub: { state_dir: .local/http-api }
+tables:
+  - name: app.orders
+    key: id
+    columns: { status: text, amount: int, day: date }
+    routes:
+      - id: copy
+        sink: postgres
+        url_env: PG_TARGET_URL
+        target: replica.orders
+        deletes: preserve

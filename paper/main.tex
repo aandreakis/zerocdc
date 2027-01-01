@@ -1,0 +1,102 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[top=.89in,bottom=.85in,left=.74in,right=.74in,columnsep=.26in,nohead]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,graphicx,tikz,caption,enumitem,needspace}
+\usepackage{etoolbox,pbalance}
+\usepackage[raggedright]{titlesec}
+\titlespacing*{\section}{0pt}{2.1ex plus .6ex minus .2ex}{1.0ex}
+\titlespacing*{\subsection}{0pt}{1.9ex plus .5ex minus .2ex}{.9ex}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,patterns,shapes.geometric,decorations.pathreplacing}
+\input{figures/style}
+\usepackage[colorlinks=true,allcolors=black!80,bookmarksnumbered=true,pdfusetitle]{hyperref}
+\title{ZeroCDC: One-to-Many Database Replication Without a Change Log}
+\author{Andreas Andreakis}
+\captionsetup{labelfont=bf,font=small,skip=5pt}
+\setlist{nosep,leftmargin=1.6em}
+\setlength{\parindent}{1em}
+\setlength{\dbltextfloatsep}{13pt plus 3pt minus 2pt}
+\setcounter{dbltopnumber}{1}
+\renewcommand{\dbltopfraction}{.75}
+\renewcommand{\textfraction}{.10}
+\let\savedus\_
+\renewcommand{\_}{\savedus\allowbreak}
+\emergencystretch=1.6em
+\widowpenalty=9500
+\clubpenalty=9500
+\raggedbottom
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\id}[1]{\texttt{#1}}
+\newcommand{\state}[1]{\textsf{#1}}
+\newcommand{\drawing}[1]{\centering\input{figures/#1}\par}
+\begin{document}
+\pagestyle{plain}
+\makeatletter
+\twocolumn[%
+{\centering
+\vspace*{15pt}
+{\fontsize{14.1}{19}\bfseries\selectfont\@title\par}
+\vspace{16pt}
+{\large\@author\par}
+\vspace{24pt}}]
+\makeatother
+\begin{abstract}
+Keeping derived copies in sinks such as a search index or data
+warehouse synchronized with a primary database is a common problem in
+data infrastructure. With log access, change data capture (CDC) tails
+the transaction log to propagate live changes. Because logs have
+limited retention, tailing captures only recent changes, so populating
+a new sink or repairing a drifted one also requires copying existing
+rows.
+
+Some primaries withhold log access and allow only read-only
+queries. Other sources expose no change log at all. Querying the source
+observes current state rather than intermediate changes, which
+suffices when sinks serve the latest values. Still, two problems
+arise. If live writes and separate backfill or repair jobs update a
+sink independently, they can race and overwrite newer data. If an
+overdue retry or direct edit modifies a sink while the source stays
+unchanged, inspecting only the source sees no change and leaves that
+sink stale.
+
+ZeroCDC replicates current state from one source to many sinks using
+read-only primary-key queries. One local hub reads the source in
+chunks and shares scans across sinks to populate new and update
+existing ones. The hub can also receive optional key-only hints from
+applications and read those rows back from the source. To prevent write races, the hub is the sole writer per sink,
+routing backfills, updates and repairs in one durable queue. To catch
+drift that source queries miss, a read-only audit compares primary
+rows, the hub's per-sink fingerprints and live sink rows. In-place
+repair then rewrites only rows that disagree and can also remove
+orphan rows.
+
+We implement ZeroCDC in Rust, formally verify safety and convergence
+in Lean~4 and TLA+ and evaluate primary read load and drift repair in
+local containers.
+\end{abstract}
+\input{reconciliation/overview}
+\input{reconciliation/scan}
+\input{reconciliation/delivery}
+\input{reconciliation/repair}
+\input{reconciliation/adapters}
+\input{reconciliation/migration}
+\input{reconciliation/evaluation}
+\input{reconciliation/discussion}
+\Needspace{11\baselineskip}
+\section*{AI assistance disclosure}
+The author used Gemini~4 Carbon, Gemini~4 Neon and ChatGPT Astra~6.3
+to help design and review the protocol, implement it in Rust and
+conduct the experiments.
+These tools also assisted with the Lean proofs, the TLA+
+models and the drafting and revision of the manuscript.
+Claude Opus~5.5 helped design several figures.
+The author takes full responsibility for the paper's content
+and conclusions.
+\Needspace{10\baselineskip}
+\begingroup\small\linespread{0.93}\selectfont\raggedright
+\clubpenalty=150\widowpenalty=150
+\patchcmd{\thebibliography}{\usecounter{enumiv}}{\usecounter{enumiv}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}}{}{}
+\bibliographystyle{unsrt}
+\bibliography{references}
+\endgroup
+\end{document}

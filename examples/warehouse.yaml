@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+source: { type: mysql, url_env: MYSQL_URL }
+hub:
+  state_dir: .local/warehouse
+  page_rows: 128
+  read_calls_per_second: 4
+  bytes_per_second: 1000000
+tables:
+  - name: demo.orders
+    key: id
+    columns: { status: text, amount: int, day: date }
+    routes:
+      - id: warehouse
+        sink: clickhouse
+        url_env: WAREHOUSE_URL
+        target: demo.orders
+        deletes: mirror
+        removal_limit: 100

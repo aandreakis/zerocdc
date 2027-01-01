@@ -1,0 +1,8 @@
+{"attempted":0,"follow_calls":17,"published":4096,"runtime_calls":17,"stage":"seed","uncertain":false}
+{"attempted":0,"follow_calls":175,"published":16385,"runtime_calls":227,"stage":"overlap","uncertain":false}
+{"attempted":0,"follow_calls":187,"published":16385,"runtime_calls":239,"stage":"quiet","uncertain":false}
+{"attempted":0,"follow_calls":238,"published":16388,"runtime_calls":290,"stage":"ordinary","uncertain":false}
+{"attempted":1,"follow_calls":241,"published":16388,"runtime_calls":294,"stage":"interrupted","uncertain":false}
+{"attempted":0,"follow_calls":255,"published":24581,"runtime_calls":48,"stage":"restarted","uncertain":true}
+{"attempted":0,"follow_calls":272,"published":28677,"runtime_calls":82,"stage":"unchanged","uncertain":true}
+{"attempted":0,"follow_calls":289,"published":32773,"runtime_calls":116,"stage":"unchanged","uncertain":true}

@@ -1,0 +1,26 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas,
+  test/.style={zc/soft, draw=black!60, rounded corners=2pt, minimum width=3.56cm, minimum height=.84cm},
+  go/.style={->, line width=.6pt, draw=black!88},
+  lab/.style={zc/note, text=black!88, inner sep=0pt}]
+\node[test] (d) at (1.92,4.66) {Candidate 999\\[-1pt]{\fontsize{8}{9.6}\selectfont\color{black!62}walk or operator}};
+\node[test] (s) at (1.92,3.17) {Primary lookup};
+\node[test] (a) at (1.92,1.45) {Removal rights\\and source guard};
+\node[test, zc/hero, rounded corners=2pt, minimum width=3.56cm, minimum height=.84cm] (r) at (1.92,-.14) {Queue removal};
+\draw[go] (d)--(s);
+\draw[go] (s)--node[lab, left=3pt]{absent}(a);
+\draw[go] (a)--node[lab, left=3pt]{allowed}(r);
+\draw[go] (s.east)--(4.18,3.17) |- (5.53,3.95) node[lab, pos=.75, above=2.5pt]{live};
+\draw[go] (s.east)--(4.18,3.17) |- (5.53,2.63) node[lab, pos=.75, above=2.5pt]{unknown};
+\node[zc/txt, align=left] at (5.6,3.95){replace};
+% A live result is admitted as a replacement row in the route's outbox.
+\node[zc/txt, zc/note, align=left, anchor=north west] at (5.6,3.77){admitted to\\[-1pt]\texttt{outbox}};
+\node[zc/txt, align=left] at (5.6,2.63){retry or\\hold};
+\draw[go] (a.east)--(5.53,1.45) node[lab, midway, above=2.5pt]{Preserve};
+\node[zc/txt, align=left] at (5.6,1.45){leave it};
+\draw[go] (a.east)--(4.18,1.45) |- (5.53,.31) node[lab, pos=.75, above=2.5pt]{blocked};
+\node[zc/txt, align=left] at (5.6,.31){hold};
+\node[zc/note] at (1.92,-.82) {allowance charged at dispatch};
+\end{tikzpicture}
+\end{equation*}}

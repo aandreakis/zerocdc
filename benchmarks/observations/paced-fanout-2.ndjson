@@ -1,0 +1,8 @@
+{"elapsed_us":71372,"oracle":"exact_with_preserve","page_rows":64,"phase":"separate_bootstrap","projected_bytes":18572,"published_items":{"orders":256},"rows":256,"source_calls":5,"store_bytes_end":61440}
+{"elapsed_us":62140,"oracle":"exact_with_preserve","page_rows":64,"phase":"separate_bootstrap","projected_bytes":18572,"published_items":{"report":256},"rows":256,"source_calls":5,"store_bytes_end":61440}
+{"elapsed_us":67696,"oracle":"exact_with_preserve","page_rows":64,"phase":"shared_bootstrap","projected_bytes":18572,"published_items":{"orders":256,"report":256},"rows":256,"source_calls":5,"store_bytes_end":86016}
+{"elapsed_us":27252,"oracle":"exact_with_preserve","page_rows":64,"phase":"unchanged","projected_bytes":18572,"published_items":{"orders":0,"report":0},"rows":256,"source_calls":5,"store_bytes_end":86016}
+{"elapsed_us":25694,"oracle":"exact_with_preserve","page_rows":64,"phase":"one_change","projected_bytes":18572,"published_items":{"orders":1,"report":1},"rows":256,"source_calls":5,"store_bytes_end":86016}
+{"elapsed_us":26020,"oracle":"one_expected_mismatch","page_rows":64,"phase":"silent_overwrite","projected_bytes":18572,"published_items":{"orders":0,"report":0},"rows":256,"source_calls":5,"store_bytes_end":86016}
+{"elapsed_us":36967,"oracle":"exact_with_preserve","page_rows":64,"phase":"forced_key","projected_bytes":18716,"published_items":{"orders":1,"report":1},"rows":256,"source_calls":7,"store_bytes_end":86016}
+{"elapsed_us":131849,"oracle":"exact_with_preserve","page_rows":64,"phase":"forced_all","projected_bytes":55716,"published_items":{"orders":256,"report":256},"rows":256,"source_calls":15,"store_bytes_end":86016}

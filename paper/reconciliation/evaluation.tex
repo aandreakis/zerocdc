@@ -1,0 +1,270 @@
+\section{Evaluation}\label{sec:eval}
+
+Our evaluation examines four operational questions. First,
+we compare ZeroCDC with a durable source-only snapshot
+differencing baseline to measure local storage overhead,
+update latency and what each approach detects when a sink
+drifts independently of the primary. Second, we measure how
+scan duration and SQLite storage grow with table size and
+how much load background scans and key-only hints place on
+the primary under moderate and saturated write traffic.
+Third, we pause one of three sinks during active updates to
+test per-sink queue isolation and catch-up coalescing.
+Fourth, a rate-limited HTTP source experiment exercises
+two-pass deletion confirmation and per-pass deletion caps.
+
+\subsection{Experimental setup}\label{sec:eval-setup}
+
+All runs executed on an Apple M2 Max host (96~GiB RAM,
+Darwin arm64, 12 Linux VM CPUs and 41~GiB VM memory)
+against local Docker database containers, with raw sample
+distributions recorded in the companion benchmark logs.
+The source PostgreSQL~17 container was pinned to CPUs~0
+and 1 with \id{pg\_stat\_statements} enabled, while a
+separate destination PostgreSQL container, OpenSearch and
+ClickHouse were pinned to CPUs~2 to 9. Release hub and
+benchmark binaries (Rust~1.98.0) ran on the host over
+loopback against a 17-column \id{orders\_bench} table (one
+64-bit integer primary key and 16 payload columns across
+integers, exact decimals, text, UUIDs, booleans, dates,
+timestamps and a nested \id{JSONB} document averaging
+280~B, fill factor~85, a nullable shipping-address text
+column with 5\% nulls and two secondary indexes). At
+100,000 rows, mean PostgreSQL tuple width is 589.8~B and
+total relation size is 82.8~MB (74.5~MB heap plus
+indexes).
+
+These measurements come from a single local container setup
+built to isolate protocol behavior rather than to claim
+general production latencies. Because the processes and
+containers share one host, communicate over loopback and
+operate on an
+82.8~MB relation that fits in memory caches, the runs omit
+wide-area network round-trips, cold buffer-pool misses and
+storage I/O contention. Real deployments vary in row width,
+secondary indexes, scan rate and spare primary CPU, so
+these measurements should be repeated on the target
+workload before choosing a scan rate or enabling hints on
+every write.
+
+\begin{figure*}[t]
+\drawing{v2-eval}
+\caption{Principal measurements from the local Docker
+evaluation. (a)~Median unchanged three-sink Follow pass time
+from 1,000 to 100,000 rows across three column subsets (16,
+10 and 6 payload columns), growing 97.1x over a 100x row
+increase. (b)~Destination writes (log scale, zero set apart):
+open squares denote calculated full-write counts, gray
+triangles denote the measured source-only snapshot-diff
+baseline and solid circles denote ZeroCDC. Read-only audit
+detects all 120 silent discrepancies with zero writes,
+\emph{Refresh} repairs them in 120 logical writes and
+ClickHouse catch-up combines 2,500 updates into 100 logical
+acknowledgments.}
+\label{fig:v2eval}
+\end{figure*}
+
+\subsection{Silent drift and in-place repair}\label{sec:v2drift}
+
+Table~\ref{tab:h2h} and Figure~\ref{fig:v2eval}(b) compare
+ZeroCDC with a durable SQLite source-only snapshot-diff
+implementation across 100,000 17-column rows feeding two
+PostgreSQL sinks (500~calls/s limit, 1,024-row pages),
+where the baseline persists the previous source dump
+locally to diff successive primary reads.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{ZeroCDC versus a durable source-only snapshot-diff
+implementation (100,000 17-column rows, two PostgreSQL sinks,
+three-trial median on the quiet pass and single runs
+otherwise).}
+\label{tab:h2h}
+\begin{tabularx}{\linewidth}{@{}L{1.85cm}L{2.80cm}Y@{}}
+\toprule
+Scenario & ZeroCDC & Source-only snapshot diff\\
+\midrule
+Quiet pass & 1,791.89~ms, 0 writes & 494.83~ms, 0 writes\\
+\addlinespace[1.5pt]
+Two-key update & 6.89~ms (hinted), 4 writes & 438.64~ms (full cycle), 4 writes\\
+\addlinespace[1.5pt]
+Audit (0.12\% drift) & 5,253.46~ms, 0 writes, 120 of 120 found & 638.53~ms, 0 writes, 0 of 120 found\\
+\addlinespace[1.5pt]
+Repair after audit & 5,988.62~ms, 120 writes (Sink~1), 0 (Sink~2), agrees & \textbf{120 unrepaired} (no sink read)\\
+\addlinespace[1.5pt]
+Store footprint & 13.05~MB post (130.50~B/row) & 58.58~MB post (585.81~B/row, 4.49x)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On an unchanged table, the source-only snapshot diff
+completed faster (494.83~ms versus 1,791.89~ms for
+ZeroCDC's paged scan, with zero sink writes in either arm)
+because streaming the table in a single query avoids
+per-page transaction setup and rate-limiter checks at the
+cost of an unthrottled full-table read. Storing complete
+source rows for comparison occupied 58.58~MB compacted
+(117.52~MB live with active WAL), whereas ZeroCDC stored
+per-sink fingerprints in 13.05~MB post-shutdown (18.34~MB
+live), requiring 4.49 times less compacted local storage.
+When two primary rows changed after a quiet pass, both arms
+issued four total writes: given writer hints, ZeroCDC
+looked up the two keys directly and updated both sinks in
+6.89~ms (without hints it would wait for its paged scan),
+whereas the snapshot diff ran another full-source cycle in
+438.64~ms.
+
+To test downstream drift, we modified Sink~1 directly
+without touching the primary or Sink~2, corrupting 40
+decimal amounts, 30 order statuses and 30 nested \id{JSONB}
+documents while inserting 20 orphan rows. Because the
+primary still matched its saved snapshot, the source-only
+diff reported zero changes in 638.53~ms and left all 120
+discrepancies in Sink~1. By inspecting both the primary and
+the live sinks in pages, ZeroCDC's read-only three-way
+\emph{audit} found all 120 discrepancies in 5,253.46~ms
+with zero writes, after which \emph{Refresh} restored
+agreement in 5,988.62~ms using 120 logical writes to
+Sink~1 and none to Sink~2. Reading the destination traded
+multi-second inspection time for an 833.3-fold write
+reduction versus a calculated 100,000-row full rewrite of
+Sink~1 (not executed). Blind upserts would also leave the
+20 orphan rows behind. A
+follow-up audit confirmed agreement on all 100,000 source
+rows at both sinks.
+
+\subsection{Shared scans, hints and primary load}\label{sec:v2bench}
+
+Across four table sizes from 1,000 to 100,000 rows feeding
+three sinks with distinct column subsets (16, 10 and 6
+payload columns), median unchanged Follow pass time grew
+97.1x over a 100x increase in rows, reaching 2,421.6~ms
+at 100,000 rows (Figure~\ref{fig:v2eval}(a)). Compacted
+three-sink SQLite storage grew from 2.08~MB at 10,000 rows
+(6.46~MB live) to 15.97~MB at 100,000 rows (159.7~B per
+source row, 20.54~MB live). Under caps of 100~calls/s
+and 8~MB/s across 391 pages of 256 rows, the byte limit
+held the pass to 46.2~pages/s (6.01~MB/s estimated
+effective decoded throughput, 8.47~s total). Separately,
+\id{pg\_stat\_statements} on an eight-page, 512-row pass
+recorded 45 SQL statements across nine five-statement read
+transactions (one initial upper-bound query plus eight
+pages, each executing transaction boundaries, two local
+timeouts and one \id{SELECT}).
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Primary database impact across counterbalanced six-leg
+runs (8~s per leg, eight writers updating five columns on
+100,000 rows, two-core PostgreSQL primary feeding three sinks,
+20~pages/s scan budget and 500~calls/s hint budget).}
+\label{tab:load}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Hub mode & TPS & Commit p50/p95 & CPU & RO SQL\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Moderate traffic (1,000~TPS offered)}}\\
+\addlinespace[1pt]
+Hub stopped & 999.7 & 0.48 / 0.74~ms & 5.8\% & 0~ms\\
+Scan only & 999.8 & 0.54 / 1.05~ms & 7.9\% & 125~ms\\
+Scan + hints & 999.8 & 0.74 / 1.99~ms & 15.1\% & 296~ms\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Peak throughput (eight unthrottled writers)}}\\
+\addlinespace[1pt]
+Hub stopped & 10,416 & 0.73 / 1.08~ms & 41.2\% & 0~ms\\
+Scan only & 7,973 & 0.91 / 1.65~ms & 38.9\% & 201~ms\\
+Scan + hints & 6,692 & 1.05 / 2.14~ms & 39.2\% & 404~ms\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:load} reports the primary load on the
+two-core PostgreSQL container under moderate traffic and
+under writer saturation. At an offered rate of 1,000
+transactions per second, spare primary capacity remained
+available, so all three configurations sustained 999.7 to
+999.8~TPS and absorbed the extra reads in CPU and latency.
+Two-core CPU rose from 5.8\% with the hub stopped to 7.9\%
+under background scanning and 15.1\% with a hint on every
+commit, lifting p95 commit latency from 0.74 to 1.05 and
+1.99~ms. During the hinted leg, the hub combined an average
+of 4.6 keys across 217.5 hint lookups per second alongside
+18.7 background scan queries per second.
+
+Removing the writer rate limit exposed the ceiling
+throughput cost when unthrottled writers compete directly
+with read-backs on two primary cores. Eight unthrottled
+writers processed 10,416 transactions per second with the
+hub stopped, 7,973 with scanning enabled (a 23.5\%
+reduction) and 6,692 with scanning plus per-write hints (a
+further 16.1\% reduction relative to scanning alone,
+totaling 35.8\% below the stopped baseline). Under this
+write rate, deduplication combined bursts to an average of
+247.1 keys across 12.8 hint lookups per second, yet
+read-only SQL time on the primary still rose from 201 to
+404~ms per 8~s leg because batching reduces query
+round-trips while PostgreSQL still has to retrieve the
+requested rows on every lookup.
+
+To measure end-to-end hinted visibility, we started a timer
+after each source update committed, sent its key to the hub
+and polled each sink until it returned the new revision.
+Across 30 updates during an active background scan, median
+visibility was 7.7~ms for a realtime OpenSearch document
+lookup, 9.0~ms for PostgreSQL and 26.4~ms for ClickHouse
+(versus 7.3, 9.5 and 26.2~ms with a 60-second inter-pass
+interval). Those OpenSearch figures query by document
+identifier, which sees acknowledged writes before search
+segment refresh: a separate 30-trial breakdown measured
+medians of 2.79~ms for bulk acknowledgment, 3.85~ms from
+write submission to realtime document visibility and
+1,008~ms for a verified write waiting on index refresh
+before readback. On PostgreSQL, verified write latency
+(write plus post-commit readback) stayed flat across a
+100x target-table increase (2.71~ms single-row median at 100 rows versus
+2.81~ms at 10,000 rows and 87.8~ms for a 4,096-row
+verified batch) because readback probes only the written
+primary keys.
+
+\subsection{Sink outage isolation}\label{sec:v2outage}
+
+Across 10,000 rows replicated to OpenSearch, PostgreSQL and
+ClickHouse, we paused the ClickHouse container while the
+application issued 2,500 updates across 50 keys. Those 50 hot keys stayed well under the 2,048-key queue cap
+without spilling to dirty-key scans, so ClickHouse held at
+most 50 attempted and 50 waiting writes (7.00~MB peak local
+store). Across 20 timed probes during the pause, OpenSearch
+(10.55~ms median and 14.26~ms p95 realtime document lookup)
+and PostgreSQL (11.85~ms median and 13.60~ms p95) kept
+receiving updates. Once ClickHouse resumed, the hub drained its queue
+in 58.4~ms using 100 logical recovery acknowledgments,
+combining the 2,500 updates by a calculated factor of 25
+(Figure~\ref{fig:v2eval}(b)). A subsequent three-sink audit
+completed in 2.31~s (2.37~s combined from resume) and
+confirmed agreement on all 10,000
+rows across all three sinks.
+
+\subsection{Rate-limited HTTP source and deletion limit}\label{sec:v2http}
+
+Our final experiment replicated 10,000 merchants from a
+non-atomic HTTP/JSON endpoint (200 rows per page, 5\%
+per-pass deletion limit) into PostgreSQL. During
+bootstrap, two injected HTTP~429 responses triggered
+one-second \id{Retry-After} waits before loading all
+10,000 rows in 3.30~s. Removing 10 merchants exercised
+two-pass deletion confirmation: the first pass recorded
+their absence without deleting any rows and the second
+pass removed all 10 rows (9,990 retained).
+
+Removing another 1,500 merchants from the source tested the
+cumulative per-pass deletion guard. After the first pass
+recorded the 1,500 missing keys as suspect, the second pass
+computed a deletion limit of 499 rows
+(\(\lfloor 9,990 \times 0.05 \rfloor\)) from the pre-pass
+remembered key count and sent two 200-row delete batches
+within budget. Because sending the third 200-row batch
+would have raised cumulative removals to 600, the hub held
+the route before dispatching it, leaving 9,590 rows at the
+destination and keeping the remaining 1,100 proposed
+deletions blocked for operator review.

@@ -1,0 +1,32 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\footnotesize,>=Stealth,
+  head/.style={anchor=west,inner sep=0pt,font=\sffamily\bfseries\footnotesize},
+  op/.style={draw=black!65,fill=white,rounded corners=2pt,minimum height=.79cm,align=center},
+  data/.style={op,fill=black!9}, arrow/.style={->,semithick,black!80}]
+\fill[black!4,rounded corners=3pt] (3.63,.08) rectangle (10.5,5.11);
+\node[head] at (.05,4.8) {Application};
+\node[head] at (3.91,4.8) {Hub \quad\mdseries one local store};
+\node[head] at (11.48,4.8) {Sink readers};
+\node[op,minimum width=2.69cm] (app) at (1.42,3.73) {checkout};
+\node[data,minimum width=2.69cm] (db) at (1.42,2.23) {SQL primary\\\texttt{7 \quad paid}};
+\draw[arrow] (app) -- node[right]{commit} (db);
+\node[op,minimum width=2.38cm] (scan) at (5.17,3.73) {Follow\\compare rows};
+\node[fill=black!80,text=white,rounded corners=2pt,align=center,minimum width=2.38cm,minimum height=.86cm] (force) at (5.17,.88) {Refresh\\force key 7};
+\draw[arrow,dashed] (app.east) -- node[above,align=center]{optional\\hint} (scan.west);
+\draw[arrow] (db.east) -- node[above]{read} (3.42,2.23) |- ([yshift=-6pt]scan.west);
+\draw[arrow] (3.42,2.23) |- (force.west);
+\node[align=left,anchor=west,inner sep=0pt] at (.06,.78) {No source objects\\No commit dependency};
+\foreach \y/\name/\task/\val in {3.73/PostgreSQL/confirmed/paid,2.23/OpenSearch/reapply/paid, .88/ClickHouse/rescan route/pending}{
+  \node[data,minimum width=2.38cm] at (9.01,\y) {\task};
+  \node[op,minimum width=3.11cm] at (13.01,\y) {\name\\\texttt{\val}};
+}
+\draw[arrow] (scan.east) -- (7.8,3.73);
+\draw[arrow] (7.16,3.73) |- (7.8,2.23);
+\draw[arrow] (7.16,2.23) |- (7.8,.88);
+\draw[line width=2.8pt,white] (force.east) -- (6.72,.88) |- (7.8,1.985);
+\draw[->,line width=1.05pt] (force.east) -- (6.72,.88) |- (7.8,1.985);
+\foreach \y in {3.73,2.23}{\draw[arrow] (10.2,\y) -- (11.44,\y);}
+\draw[arrow,dashed] (10.2,.88) -- node[above]{late} (11.44,.88);
+\end{tikzpicture}
+\end{equation*}}

@@ -1,0 +1,75 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  >={Stealth[length=2.4mm]},
+  bar/.style={draw=black, line width=0.6pt},
+  eventnum/.style={circle, draw=black, line width=0.7pt, inner sep=1.2pt, font=\small\bfseries},
+  heading/.style={anchor=north, align=center, inner sep=0pt},
+  follow/.style={->, line width=0.8pt},
+  refresh/.style={->, line width=1.6pt},
+  lab/.style={anchor=west, inner sep=2pt},
+  lane/.style={anchor=east, align=right, inner sep=0pt},
+  guide/.style={gray!55, dashed, line width=0.4pt},
+]
+
+\fill[gray!13] (6.3,0) rectangle (12.6,4.35);
+\foreach \x in {3.8,6.3,8.8,12.6}
+  \draw[guide] (\x,0) -- (\x,4.45);
+
+\draw[->, line width=0.6pt] (2.6,0) -- (14.5,0);
+\node[anchor=north east, inner sep=1pt] at (14.5,-0.08) {time};
+\node[anchor=north, inner sep=1pt] at (9.45,-0.08) {Search stale while primary stays Paid};
+
+\node[anchor=north east, align=right, inner sep=0pt] at (2.4,6.1) {\textbf{Order 7}\\timer off};
+\node[lane] at (2.4,3.95) {\textbf{Primary}\\read only};
+\node[lane] at (2.4,2.65) {\textbf{Hub}\\comparison state};
+\node[lane] at (2.4,1.35) {\textbf{Search reader}\\sink};
+
+\node[eventnum] at (3.8,6.0)  {1};
+\node[eventnum] at (6.3,6.0)  {2};
+\node[eventnum] at (8.8,6.0)  {3};
+\node[eventnum] at (12.6,6.0) {4};
+\node[heading, text width=2.4cm] at (3.8,5.7)  {Both copies show Paid.};
+\node[heading, text width=2.4cm] at (6.3,5.7)  {A late write sets Search to Pending.};
+\node[heading, text width=2.4cm] at (8.8,5.7)  {Follow sees Paid again and skips.};
+\node[heading, text width=3.0cm] at (12.6,5.7) {Refresh rereads, writes Paid to Search and verifies.};
+
+\draw[bar, fill=white] (2.6,3.7) rectangle (14.4,4.2);
+\node at (5.3,3.95)  {Paid};
+\node at (10.3,3.95) {Paid};
+\node at (13.4,3.95) {Paid};
+
+\draw[dotted, line width=0.8pt] (2.6,2.65) -- (3.8,2.65);
+\node[fill=white, inner sep=1pt] at (3.2,2.65) {none};
+\draw[bar, fill=white] (3.8,2.4) rectangle (14.4,2.9);
+\node at (5.3,2.65)  {Paid};
+\node at (10.5,2.65) {Paid};
+\node at (13.05,2.65) {Paid};
+\node[draw=black, line width=1pt, fill=white, rounded corners=2pt, inner sep=2pt] at (8.8,2.65)
+  {Paid $=$ Paid};
+
+\draw[bar, fill=white]   (2.6,1.1)  rectangle (6.3,1.6);
+\draw[bar, fill=gray!45] (6.3,1.1)  rectangle (12.6,1.6);
+\draw[bar, fill=white]   (12.6,1.1) rectangle (14.4,1.6);
+\node at (4.95,1.35)  {Paid};
+\node at (7.6,1.35)   {Pending};
+\node at (10.7,1.35)  {Pending};
+\node at (13.05,1.35) {Paid};
+
+\draw[follow] (3.8,3.7) -- (3.8,2.9) node[midway, lab] {reads Paid};
+
+\node[draw=black, dashed, line width=0.7pt, fill=white, rounded corners=2pt, inner sep=3pt]
+  (ow) at (6.3,0.45) {delayed old write};
+\draw[->, line width=1.2pt] (ow.north) -- (6.3,1.1);
+
+\draw[follow] (8.8,3.7) -- (8.8,2.88) node[midway, lab] {rereads Paid};
+\draw[dashed, line width=0.8pt] (8.8,2.42) -- (8.8,1.6)
+  node[midway, draw=black, fill=white, inner sep=1.5pt] {no write};
+
+\draw[refresh] (12.6,3.7) -- (12.6,2.9) node[midway,lab] {reads Paid};
+\draw[refresh] (12.6,2.4) -- (12.6,1.6) node[midway, anchor=east, inner sep=3pt] {writes Paid};
+\draw[refresh] (13.5,1.6) -- (13.5,2.4) node[midway, lab] {verifies};
+
+\end{tikzpicture}
+\end{equation*}}

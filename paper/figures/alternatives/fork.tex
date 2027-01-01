@@ -1,0 +1,58 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[x=1cm, y=1cm,
+  every node/.style={font=\sffamily\fontsize{9}{10.8}\selectfont, text=black!88, inner sep=0pt},
+  lab/.style={draw=black!88, line width=0.5pt, fill=black!11, minimum width=1.45cm, minimum height=0.38cm, anchor=west},
+  val/.style={draw=black!88, line width=0.5pt, minimum width=1.3cm, minimum height=0.38cm, anchor=west, font=\ttfamily\fontsize{9}{10.8}\selectfont},
+  ttl/.style={align=center},
+  mk/.style={font=\sffamily\bfseries\fontsize{10}{12}\selectfont},
+  flow/.style={-{Stealth[length=4.2pt,width=3.2pt]}, draw=black!88, line width=0.9pt}]
+\path[use as bounding box] (0,0) rectangle (15,7.2);
+\node[ttl] at (1.475,4.95) {\textbf{before Refresh}\\writer set \texttt{paid}};
+\foreach \ii/\lb/\vv/\ff/\tc in {0/source/paid/black!75/white, 1/baseline/pending/white/black!88, 2/Search/pending/white/black!88, 3/Reporting/pending/white/black!88, 4/revisit/none/white/black!88} {
+  \node[lab] at (0.1,4.21-0.38*\ii) {\lb};
+  \node[val, fill=\ff, text=\tc] at (1.55,4.21-0.38*\ii) {\vv};
+}
+\draw[flow] (2.85,3.45) -- (3.55,3.45);
+\node[ttl] at (4.925,4.95) {\textbf{Search Refresh}\\baseline kept};
+\foreach \ii/\lb/\vv/\ff/\tc in {0/source/paid/white/black!88, 1/baseline/pending/white/black!88, 2/Search/paid/black!75/white, 3/Reporting/pending/white/black!88, 4/revisit/Search/black!75/white} {
+  \node[lab] at (3.55,4.21-0.38*\ii) {\lb};
+  \node[val, fill=\ff, text=\tc] at (5.0,4.21-0.38*\ii) {\vv};
+}
+\draw[draw=black!88, line width=0.9pt] (6.3,3.45) -- (6.8,3.45);
+\draw[draw=black!88, line width=0.9pt] (6.8,2.0) -- (6.8,5.3);
+\draw[flow] (6.8,5.3) -- (8.0,5.3);
+\draw[flow] (6.8,2.0) -- (8.0,2.0);
+\node[align=center] at (7.4,3.65) {next\\Follow};
+\node[ttl] at (9.375,6.78) {\textbf{paid persists}\\Follow: differs};
+\foreach \ii/\lb/\vv/\ff/\tc in {0/source/paid/white/black!88, 1/baseline/paid/black!75/white, 2/Search/paid/black!75/white, 3/Reporting/paid/black!75/white, 4/revisit/none/black!75/white} {
+  \node[lab] at (8.0,6.06-0.38*\ii) {\lb};
+  \node[val, fill=\ff, text=\tc] at (9.45,6.06-0.38*\ii) {\vv};
+}
+\node[mk] at (10.98,5.3) {$\checkmark$};
+\node[mk] at (10.98,4.92) {$\checkmark$};
+\node[ttl] at (9.375,3.5) {\textbf{pending returns}\\equal, revisit};
+\foreach \ii/\lb/\vv/\ff/\tc in {0/source/pending/black!75/white, 1/baseline/pending/white/black!88, 2/Search/pending/black!75/white, 3/Reporting/pending/white/black!88, 4/revisit/none/black!75/white} {
+  \node[lab] at (8.0,2.76-0.38*\ii) {\lb};
+  \node[val, fill=\ff, text=\tc] at (9.45,2.76-0.38*\ii) {\vv};
+}
+\node[mk] at (10.98,2.0) {$\checkmark$};
+\node[mk] at (10.98,1.62) {$\checkmark$};
+\path[draw=black!50, densely dashed, line width=0.6pt, fill=black!4, rounded corners=2pt] (11.35,2.75) rectangle (14.95,7.18);
+\node[ttl] at (13.15,6.78) {\textbf{pitfall}\\move baseline alone};
+\foreach \ii/\lb/\vv/\ff/\tc in {0/source/paid/white/black!88, 1/baseline/paid/black!75/white, 2/Search/paid/white/black!88, 3/Reporting/pending/white/black!88, 4/revisit/none/white/black!88} {
+  \node[lab] at (11.5,6.06-0.38*\ii) {\lb};
+  \node[val, fill=\ff, text=\tc] at (12.95,6.06-0.38*\ii) {\vv};
+}
+\node[mk] at (14.48,5.3) {$\checkmark$};
+\node[mk] at (14.48,4.92) {$\times$};
+\node[align=center] at (13.15,3.7) {\texttt{paid} persists\\Follow sees no change\\\textbf{Reporting stranded}};
+\path[draw=black!88, line width=0.5pt, fill=black!75] (0.1,1.72) rectangle (0.5,1.98);
+\node[anchor=west] at (0.65,1.85) {changed in this step};
+\node[mk] at (0.3,1.4) {$\checkmark$};
+\node[anchor=west] at (0.65,1.4) {matches source};
+\node[mk] at (0.3,0.95) {$\times$};
+\node[anchor=west] at (0.65,0.95) {stranded, source differs};
+\node[anchor=west] at (0.1,0.5) {A = \texttt{pending}, B = \texttt{paid}};
+\end{tikzpicture}
+\end{equation*}}

@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="How ZeroCDC keeps derived stores aligned with a primary database using read-only primary-key queries, a local hub and three-way drift repair, with no source-log access.">
+  <title>ZeroCDC: Replicating Database State Without a Change Log</title>
+  <link rel="stylesheet" href="article.css">
+  <noscript><style>
+    .steps.sr-only {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 12px 0 0;
+      padding: 12px 0 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+      border-top: 1px solid var(--rule);
+    }
+  </style></noscript>
+  <script src="scenes.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="byline">
+    <a href="https://aandreakis.com/">Andreas Andreakis</a>
+    <time datetime="2027-01-01">2027-01-01</time>
+  </header>
+  <main id="main">
+    <article>
+      <h1>ZeroCDC: Replicating Database State Without a Change Log</h1>
+
+      <p>Keeping a derived store such as a search index, a cache or a data warehouse aligned with a primary database is one of the most common problems in data infrastructure. Updating the primary database and then writing to downstream stores from the same request handler is a <a href="https://aandreakis.com/posts/change-data-capture-doesnt-solve-dual-writes">dual write</a>, where a crash or an out-of-order retry between calls leaves downstream data silently stale. The standard remedy is Change-Data-Capture (CDC): the application commits once to the primary database and a connector such as Debezium or Apache Flink CDC tails the transaction log. Tailing the log only captures recent changes, so for a sink to become a full copy of the source or to repair a sink that has drifted out of sync, a connector also has to copy existing rows from the source database. Classically, that meant taking a full table snapshot before switching to the live log or re-snapshotting when a sink drifted. More advanced setups use <a href="https://aandreakis.com/dblog">DBLog-style incremental snapshots</a> to copy tables in small chunks while live changes keep flowing, bootstrapping new sinks and repairing existing ones online without stalling writes at the source or pausing replication.</p>
+
+      <p>That architecture assumes you are allowed to consume a transaction log or that the source exposes one at all. In practice, teams run into sources where replication-log access is off the table. A managed relational database owned by another team or vendor may withhold replication-log access (such as replication slots in PostgreSQL or the binlog in MySQL) as well as schema changes, granting only a read-only SQL role. Other sources, such as key-value stores like Redis or internal services behind an HTTP API, expose no change stream in the first place.</p>
+
+      <p>In our new paper, <a href="https://arxiv.org/abs/2612.49671"><em>ZeroCDC: One-to-Many Database Replication Without a Change Log</em></a>, accompanied by an open-source <a href="https://github.com/aandreakis/zerocdc">Rust reference implementation</a> (<a href="https://aandreakis.com/zerocdc">project overview</a>), we examine how to build reliable one-to-many state synchronization when read-only primary-key queries are the only interface the source gives you. Without modifying the primary or adding any objects on the source, ZeroCDC continuously replicates current state across multiple sinks and pairs ongoing scans with on-demand drift auditing and in-place repair whenever a sink falls out of sync.</p>
+
+      <figure id="cdc" class="cdc-fig" aria-label="Log-based CDC versus ZeroCDC comparison">
+        <div class="fig-frame">
+          <div class="cdc-diagram">
+            <section class="cdc-track cdc-track-log" aria-label="Log-based CDC track">
+              <div class="cdc-head">Log-based CDC (for example, Debezium)</div>
+              <div class="cdc-flow">
+                <div class="node node-secondary">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12"/></svg></span>
+                    <span class="node-titles"><span class="role">Writers</span><strong>Application</strong></span>
+                  </div>
+                  <div class="node-note">normal writes</div>
+                </div>
+                <div class="lane">
+                  <div class="edge local next">
+                    <div class="edge-meta"><span class="edge-who">App -&gt; DB:</span><span class="edge-label">writes</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div class="node">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg></span>
+                    <span class="node-titles"><span class="role">Primary DB</span><strong>Tables + Log</strong></span>
+                  </div>
+                  <div class="node-note">transaction log</div>
+                </div>
+                <div class="lane">
+                  <div class="edge stream next">
+                    <div class="edge-meta"><span class="edge-who">DB -&gt; CDC:</span><span class="edge-label">change log</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                    <span class="arch-subtag">log stream</span>
+                  </div>
+                </div>
+                <div class="node">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h10M3 8h10M3 11h10"/></svg></span>
+                    <span class="node-titles"><span class="role">Stream</span><strong>CDC Connector</strong></span>
+                  </div>
+                  <div class="node-note">decodes events</div>
+                </div>
+                <div class="lane">
+                  <div class="edge ok next">
+                    <div class="edge-meta"><span class="edge-who">CDC -&gt; Sinks:</span><span class="edge-label">event stream</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div class="node">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6 6.5V13"/></svg></span>
+                    <span class="node-titles"><span class="role">Targets</span><strong>Derived Sinks</strong></span>
+                  </div>
+                  <div class="node-note">ordered history</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="cdc-track cdc-track-zero" aria-label="ZeroCDC track">
+              <div class="cdc-head">ZeroCDC (no source-log access)</div>
+              <div class="cdc-flow">
+                <div class="node node-secondary">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12"/></svg></span>
+                    <span class="node-titles"><span class="role">Writers</span><strong>Application</strong></span>
+                  </div>
+                  <div class="node-note">unchanged writes</div>
+                </div>
+                <div class="lane">
+                  <div class="edge local next">
+                    <div class="edge-meta"><span class="edge-who">App -&gt; Source:</span><span class="edge-label">writes</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div class="node">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg></span>
+                    <span class="node-titles"><span class="role">Primary</span><strong>DB / KV / API</strong></span>
+                  </div>
+                  <div class="node-note">recovery log stays internal</div>
+                </div>
+                <div class="lane">
+                  <div class="edge read next">
+                    <div class="edge-meta"><span class="edge-who">Source -&gt; Hub:</span><span class="edge-label">PK pages</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                    <span class="arch-subtag">and point lookups</span>
+                  </div>
+                </div>
+                <div class="node node-hub">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5L8 2z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/></svg></span>
+                    <span class="node-titles"><span class="role">Hub</span><strong>ZeroCDC Hub</strong></span>
+                  </div>
+                  <div class="node-note">local SQLite state</div>
+                </div>
+                <div class="lane">
+                  <div class="edge ok next">
+                    <div class="edge-meta"><span class="edge-who">Hub -&gt; Sinks:</span><span class="edge-label">row updates</span></div>
+                    <div class="edge-track" aria-hidden="true"></div>
+                  </div>
+                </div>
+                <div class="node">
+                  <div class="node-head">
+                    <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6 6.5V13"/></svg></span>
+                    <span class="node-titles"><span class="role">Targets</span><strong>Derived Sinks</strong></span>
+                  </div>
+                  <div class="node-note">current state</div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <figcaption>Figure 1: Log-based CDC reads the database's transaction log so ordered change events reach downstream stores. ZeroCDC requires no source-log access: it reads primary-key chunks and point lookups into a local hub while the primary's crash-recovery log remains purely internal.</figcaption>
+      </figure>
+
+      <p>This post explains the core design for practitioners: what guarantee replaces an ordered event stream when you only read current state, how a single local hub avoids multiplying primary load and dual-write failures across sinks, why ordinary scans still miss silent sink corruption and how to repair drifted rows and remove orphans safely while live writes continue.</p>
+
+      <h2>Reading State Without a Log</h2>
+
+      <p>The first thing to accept when you give up the transaction log is that re-reading a row observes <strong>current state, not history</strong>. Assume we have an <code>orders</code> table and an order moves from <code>pending</code> to <code>paid</code> to <code>shipped</code> and finally to <code>delivered</code>. If shipped came and went between two reads, every sink still converges to delivered once the row settles, which is what a search index or cache needs. By contrast, sending a payment receipt email requires observing every transition, so workflows like that still belong on a commit log or transactional outbox.</p>
+
+      <p>Reading a live table in chunks without holding a long transaction also means that different pages reflect different instants in time. Rather than holding one frozen snapshot across the entire table, a pass walks the primary key in bounded reads so it never blocks writers or retains old row versions for long stretches.</p>
+
+      <p>Teams often try to replace a change log with a small polling script and the two usual shortcuts fail quietly on a live table:</p>
+
+      <ul>
+        <li><strong>Polling <code>WHERE pk &gt; last_seen</code> only discovers newly appended keys.</strong> Any update to an existing row goes unseen and if transaction A allocates a lower primary key than transaction B and commits slightly later, advancing the cursor past B permanently skips A.</li>
+        <li><strong>Polling <code>WHERE updated_at &gt; cursor</code> requires a maintained, indexed timestamp column on the source.</strong> It cannot detect hard deletes because a removed row leaves no timestamp behind. Worse, because databases such as PostgreSQL and MySQL assign <code>updated_at</code> before <code>COMMIT</code>, a slower transaction can commit with an earlier timestamp after the poller has already advanced its cursor (or even its fixed lookback window) past a newer row, skipping that update.</li>
+      </ul>
+
+      <p>ZeroCDC avoids both shortcuts by continuously walking the source's primary key in small chunks, throttled to a predictable row and byte budget so every update, direct edit and deletion is eventually observed. When you also control the writing application and want lower routine latency, ZeroCDC's hub can receive an optional <strong>key-only hint</strong> from the application naming the changed key. Because the hint carries no row payload, the hub performs a targeted point lookup against the source to fetch the authoritative row, while the background scan remains mandatory to catch dropped hints and deletions.</p>
+
+      <p>Suppose earlier passes over an <code>orders</code> table observed keys 1 through 10 and we now scan the first chunk covering <code>(0, 10]</code>:</p>
+
+      <pre><code>SELECT pk, customer_id, total, status
+FROM orders
+WHERE pk &gt; 0 AND pk &lt;= 10
+ORDER BY pk</code></pre>
+
+      <p>Without a change log, the hub detects deletions by tracking what disappeared from the range it already knew about:</p>
+
+      <ol>
+        <li>The hub remembers keys 1 through 10 in that range and pins the pass's upper bound at least as high as the largest key it has ever tracked so deletions at the tail are never skipped.</li>
+        <li>The query returns eight rows: 1, 2, 3, 5, 6, 8, 9 and 10. Comparing the returned page against the remembered keys flags 4 and 7 as missing.</li>
+        <li>Before treating either key as deleted, the hub runs targeted primary-key point lookups for 4 and 7 so a transient race does not turn a live row into a spurious deletion.</li>
+      </ol>
+
+      <p>That negative inference relies on one quiet prerequisite: the read-only interface must return a complete, authoritative view of the requested key range. If row-level security, a misconfigured filter or a flaky HTTP page silently omits live rows, those omissions look identical to deletions from the outside.</p>
+
+      <h2>Sharing Scans Through a Local Hub</h2>
+
+      <p>With no transaction log to buffer changes, a natural question is why a local hub helps more than letting the application dual-write to each sink directly.</p>
+
+      <p>If you look back at why <a href="https://aandreakis.com/posts/change-data-capture-doesnt-solve-dual-writes">dual writes fail inside a request handler</a>, two distinct problems appear whenever one writer talks to multiple stores. Moving the reads and fan-out into a single local hub process addresses both of them without putting extra pollers on the primary:</p>
+
+      <ol>
+        <li><strong>Unfinished downstream work is durable before fan-out begins.</strong> Instead of running a separate poller per sink, the hub reads each source page once and computes a compact fingerprint of each row. Before dispatching any network write, it commits the scan cursor, the updated per-sink fingerprints and the queued per-sink operations atomically into a local SQLite database. If a sink times out or the hub crashes mid-flight, restarting with that intact local file resumes from the exact saved queues rather than silently forgetting unfinished updates. (Losing or rolling back the SQLite file itself erases remembered fingerprints and version history, so rebuilding from scratch starts a fresh initial copy after stopping any older hub process.)</li>
+        <li><strong>Slow, new or broken sinks cannot stall healthy ones.</strong> Every destination owns its own fingerprint record and its own bounded work queue inside the hub. When you attach a new sink to an already running hub, that sink runs a full initial copy pass before fingerprint suppression begins skipping unchanged rows, while existing sinks keep receiving live updates at normal speed. If a destination stalls under a lock or outage, repeated updates to the same key coalesce inside that sink's queue. If the queue ever hits its row bound, overflow degrades gracefully by marking those keys dirty in SQLite to rescan later for that sink alone, without blocking siblings or growing the primary's memory footprint.</li>
+      </ol>
+
+      <figure id="fanout" class="flow-fig" data-story="fanout" aria-label="One shared scan feeding two independent destinations">
+        <div class="fig-frame">
+          <div class="diagram diagram-fanout">
+            <div class="node" id="fanout-n-db">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg></span>
+                <span class="node-titles"><span class="role">Primary</span><strong>Orders Table</strong></span>
+              </div>
+              <div class="items">
+                <span class="item"><b>3</b><span class="val" id="fanout-0-3" data-start="paid">paid</span></span>
+                <span class="item"><b>7</b><span class="val" id="fanout-0-7" data-start="shipped">delivered</span></span>
+              </div>
+              <div class="edge local self-edge" id="fanout-e2">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">2</span><span class="edge-label">7 -&gt; delivered</span></div>
+                <span class="self-dot" aria-hidden="true"><i></i></span>
+              </div>
+            </div>
+
+            <div class="lane" id="fanout-l-db">
+              <div class="edge read next" id="fanout-e3">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">3</span><span class="edge-who">Primary -&gt; Hub:</span><span class="edge-label">7 delivered</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge read next" id="fanout-e6">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">6</span><span class="edge-who">Primary -&gt; Hub:</span><span class="edge-label">3 paid</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+
+            <div class="node node-hub" id="fanout-n-hub">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5L8 2z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/></svg></span>
+                <span class="node-titles"><span class="role">ZeroCDC</span><strong>Hub</strong></span>
+              </div>
+              <div class="subsys"><span>SQLite</span><span>Fingerprints</span><span>Queues</span></div>
+              <div class="items">
+                <span class="item"><b>3</b><span class="val" id="fanout-1-3" data-start="paid">paid</span></span>
+                <span class="item"><b>7</b><span class="val" id="fanout-1-7" data-start="shipped">delivered</span></span>
+              </div>
+              <div class="queue-block">
+                <div class="queue-head">Pending sink work</div>
+                <div class="items">
+                  <span class="item"><b>Search</b><span class="val" id="fanout-q-search" data-start="idle">cleared</span></span>
+                  <span class="item"><b>Report</b><span class="val" id="fanout-q-rep" data-start="idle">cleared</span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="lane" id="fanout-l-search">
+              <div class="edge ok next" id="fanout-e5">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">5</span><span class="edge-who">Hub -&gt; Search:</span><span class="edge-label">ack + commit</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+
+            <div class="node" id="fanout-n-search">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4"/><path d="M10.2 10.2L13.5 13.5"/></svg></span>
+                <span class="node-titles"><span class="role">Sink</span><strong>Search Index</strong></span>
+              </div>
+              <div class="items">
+                <span class="item"><b>3</b><span class="val" id="fanout-2-3" data-start="paid">paid</span></span>
+                <span class="item"><b>7</b><span class="val" id="fanout-2-7" data-start="shipped">delivered</span></span>
+              </div>
+            </div>
+
+            <div class="lane" id="fanout-l-rep">
+              <div class="edge wait next" id="fanout-e4">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">4</span><span class="edge-who">Hub -&gt; Reporting:</span><span class="edge-label">7 blocked</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge ok next" id="fanout-e7">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">7</span><span class="edge-who">Hub -&gt; Reporting:</span><span class="edge-label">7 delivered</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge ok next" id="fanout-e8">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">8</span><span class="edge-who">Hub -&gt; Reporting:</span><span class="edge-label">3 paid</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+
+            <div class="node" id="fanout-n-rep">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6 6.5V13"/></svg></span>
+                <span class="node-titles"><span class="role">Sink</span><strong>Reporting Table</strong></span>
+              </div>
+              <div class="items">
+                <span class="item"><b>3</b><span class="val" id="fanout-3-3" data-start="absent">paid</span></span>
+                <span class="item"><b>7</b><span class="val" id="fanout-3-7" data-start="absent">delivered</span></span>
+              </div>
+              <div class="edge local self-edge" id="fanout-e1">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">1</span><span class="edge-label">joins empty</span></div>
+                <span class="self-dot" aria-hidden="true"><i></i></span>
+              </div>
+            </div>
+          </div>
+          <ol class="steps sr-only">
+            <li class="local" data-edge="fanout-e1" data-nodes="fanout-n-rep" data-updates="fanout-q-rep=seeding">
+              <span class="step-num" aria-hidden="true">1</span>
+              <span class="step-text">Reporting joins empty after the scan has passed row 3.</span>
+              <span class="step-route"><span class="sr">Reporting </span>empty</span>
+            </li>
+            <li class="local" data-edge="fanout-e2" data-nodes="fanout-n-db" data-cell="fanout-0-7" data-value="delivered">
+              <span class="step-num" aria-hidden="true">2</span>
+              <span class="step-text">Row 7 updates to delivered at the primary before its read.</span>
+              <span class="step-route"><span class="sr">Primary </span>delivered</span>
+            </li>
+            <li class="read" data-edge="fanout-e3" data-nodes="fanout-n-db fanout-n-hub" data-cell="fanout-1-7" data-value="delivered" data-updates="fanout-q-search=7 queued,fanout-q-rep=7 queued">
+              <span class="step-num" aria-hidden="true">3</span>
+              <span class="step-text">The hub reads row 7 once and queues work for both sinks locally.</span>
+              <span class="step-route"><span class="sr">Primary to Hub </span>7 delivered</span>
+            </li>
+            <li class="wait" data-edge="fanout-e4" data-nodes="fanout-n-hub fanout-n-rep" data-updates="fanout-q-rep=7 blocked">
+              <span class="step-num" aria-hidden="true">4</span>
+              <span class="step-text">A lock blocks the Reporting write while its work stays queued.</span>
+              <span class="step-route"><span class="sr">Hub to Reporting </span>7 blocked</span>
+            </li>
+            <li class="ok" data-edge="fanout-e5" data-nodes="fanout-n-hub fanout-n-search" data-cell="fanout-2-7" data-value="delivered" data-updates="fanout-q-search=cleared">
+              <span class="step-num" aria-hidden="true">5</span>
+              <span class="step-text">Search acknowledges row 7 and clears its own queue immediately.</span>
+              <span class="step-route"><span class="sr">Hub to Search </span>7 cleared</span>
+            </li>
+            <li class="read" data-edge="fanout-e6" data-nodes="fanout-n-db fanout-n-hub" data-updates="fanout-q-rep=3+7 pend.">
+              <span class="step-num" aria-hidden="true">6</span>
+              <span class="step-text">A new pass reads row 3 again for the newly attached Reporting sink.</span>
+              <span class="step-route"><span class="sr">Primary to Hub </span>3 paid</span>
+            </li>
+            <li class="ok" data-edge="fanout-e7" data-nodes="fanout-n-hub fanout-n-rep" data-cell="fanout-3-7" data-value="delivered" data-updates="fanout-q-rep=3 queued">
+              <span class="step-num" aria-hidden="true">7</span>
+              <span class="step-text">The lock clears and Reporting receives row 7 from its queue.</span>
+              <span class="step-route"><span class="sr">Hub to Reporting </span>7 delivered</span>
+            </li>
+            <li class="ok" data-edge="fanout-e8" data-nodes="fanout-n-hub fanout-n-rep" data-cell="fanout-3-3" data-value="paid" data-updates="fanout-q-rep=cleared">
+              <span class="step-num" aria-hidden="true">8</span>
+              <span class="step-text">Reporting receives row 3 and finishes catching up with Search.</span>
+              <span class="step-route"><span class="sr">Hub to Reporting </span>3 paid</span>
+            </li>
+          </ol>
+        </div>
+        <figcaption>Figure 2: One shared read of row 7 feeds separate durable queues for Search and a newly joined Reporting table. Search acknowledges and commits while Reporting waits on a lock and Reporting catches up once the lock clears without re-blocking Search.</figcaption>
+      </figure>
+
+      <h2>Detecting and Repairing Sink Drift</h2>
+
+      <p>On a brief look, comparing each scanned row against its last remembered fingerprint seems enough to keep every sink in sync.</p>
+
+      <p>Suppose an order settled at <code>delivered</code> yesterday, so PostgreSQL, the hub's remembered fingerprint for Search and the Search index itself all agreed. Overnight, an overdue retry from a legacy service or an out-of-band script writes <code>shipped</code> directly to Search. Next morning, the hub scans <code>orders</code>, reads <code>delivered</code> for that order, compares it against Search's remembered fingerprint (<code>delivered</code>), sees no change and skips writing to Search. Every scan finishes cleanly with zero errors while customers keep seeing <code>shipped</code>.</p>
+
+      <pre><code>Primary        order status: delivered
+Hub baseline   order status: delivered  (scan skips)
+Search index   order status: shipped    (stale retry)</code></pre>
+
+      <p>That failure exposes the <strong>three-way state gap</strong>. For any key and sink, three distinct states exist: the authoritative row at the primary, the fingerprint the hub remembers observing and the state a reader querying the sink actually sees. Neither source-only snapshot differencing nor log-based CDC inspects what the destination currently holds, so any corruption or side edit that originates downstream remains invisible to both.</p>
+
+      <p>ZeroCDC closes that gap with two explicit operations that bring the live destination into the comparison:</p>
+
+      <ul>
+        <li><strong>Read-only three-way <code>audit</code></strong> inspects the primary, the hub's remembered fingerprint and the live destination reader across a single key, a range or the whole table without modifying source, local state or sink records. It reports mismatched values, missing rows, extra sink rows and fingerprint divergence.</li>
+        <li><strong>Compare-before-write <code>Refresh</code></strong> reads the live destination alongside the primary during a repair pass so it only writes keys that actually disagree, scaling repair writes with drifted rows rather than table size.</li>
+      </ul>
+
+      <p>Targeted repairs introduce one subtle protocol trap if you treat fingerprints too casually. Suppose both sinks and the hub's fingerprints start out agreeing that an order is A and the primary briefly updates to B. A targeted <code>Refresh</code> repairs Search alone to B while Reporting has not been visited yet.</p>
+
+      <p>If that partial repair leaves Search's earlier fingerprint at A without flagging it and the primary reverts from B back to A before the next shared scan arrives, the shared scan sees A matching Search's old fingerprint and skips Search, leaving it stuck at B while the primary and Reporting hold A. Marking a repaired sink's fingerprint dirty forces the next shared pass to revisit the key regardless of what later value the primary holds. For the same reason, OpenSearch accepts fast bulk acknowledgments during routine replication, whereas <code>Refresh</code> waits for search visibility and verifies readback.</p>
+
+      <figure id="repair" class="flow-fig" data-story="repair" aria-label="An overdue retry, targeted Refresh and covering mirror sweep">
+        <div class="fig-frame">
+          <div class="diagram diagram-repair">
+            <div class="node" id="repair-n-db">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg></span>
+                <span class="node-titles"><span class="role">Primary</span><strong>Orders Table</strong></span>
+              </div>
+              <div class="items">
+                <span class="item"><b>7</b><span class="val" id="repair-0-7" data-start="delivered">delivered</span></span>
+                <span class="item"><b>999</b><span class="val" id="repair-0-999" data-start="absent">absent</span></span>
+              </div>
+            </div>
+
+            <div class="lane" id="repair-l-db">
+              <div class="edge read next" id="repair-e2">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">2</span><span class="edge-who">Primary -&gt; Hub:</span><span class="edge-label">7 delivered</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge read next" id="repair-e4">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">4</span><span class="edge-who">Primary -&gt; Hub:</span><span class="edge-label">refresh: 7</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge read next" id="repair-e7">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">7</span><span class="edge-who">Primary -&gt; Hub:</span><span class="edge-label">no 999</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+
+            <div class="node node-hub" id="repair-n-hub">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5L8 2z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/></svg></span>
+                <span class="node-titles"><span class="role">ZeroCDC</span><strong>Hub</strong></span>
+              </div>
+              <div class="subsys"><span>Refresh</span><span>Sweep</span><span>Guards</span></div>
+              <div class="items">
+                <span class="item"><b>7</b><span class="val" id="repair-1-7" data-start="delivered">delivered</span></span>
+                <span class="item"><b>999</b><span class="val" id="repair-1-999" data-start="unseen">absent</span></span>
+              </div>
+              <div class="edge wait self-edge" id="repair-e3">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">3</span><span class="edge-label">unchanged: skip 7</span></div>
+                <span class="self-dot" aria-hidden="true"><i></i></span>
+              </div>
+            </div>
+
+            <div class="lane" id="repair-l-search">
+              <div class="edge ok next" id="repair-e5">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">5</span><span class="edge-who">Hub -&gt; Search:</span><span class="edge-label">7 delivered</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge read prev" id="repair-e6">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">6</span><span class="edge-who">Search -&gt; Hub:</span><span class="edge-label">key 999</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+              <div class="edge ok next" id="repair-e8">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">8</span><span class="edge-who">Hub -&gt; Search:</span><span class="edge-label">delete 999</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+
+            <div class="node" id="repair-n-search">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4"/><path d="M10.2 10.2L13.5 13.5"/></svg></span>
+                <span class="node-titles"><span class="role">Sink</span><strong>Search Index</strong></span>
+              </div>
+              <div class="items">
+                <span class="item"><b>7</b><span class="val" id="repair-2-7" data-start="delivered">delivered</span></span>
+                <span class="item"><b>999</b><span class="val" id="repair-2-999" data-start="paid">absent</span></span>
+              </div>
+            </div>
+
+            <div class="node node-secondary" id="repair-n-legacy">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8a5 5 0 1 1 1.5 3.6"/><path d="M3 4.5V8h3.5"/></svg></span>
+                <span class="node-titles"><span class="role">External Writer</span><strong>Legacy Retry</strong></span>
+              </div>
+              <div class="node-note">bypasses hub</div>
+            </div>
+
+            <div class="lane" id="repair-l-bypass">
+              <div class="edge bad next" id="repair-e1">
+                <div class="edge-meta"><span class="edge-step" aria-hidden="true">1</span><span class="edge-who">Legacy -&gt; Search:</span><span class="edge-label">retry: 7 shipped</span></div>
+                <div class="edge-track" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+          </div>
+          <ol class="steps sr-only">
+            <li class="bad" data-edge="repair-e1" data-nodes="repair-n-legacy repair-n-search" data-cell="repair-2-7" data-value="shipped">
+              <span class="step-num" aria-hidden="true">1</span>
+              <span class="step-text">An overdue retry overwrites row 7 in Search back to shipped.</span>
+              <span class="step-route"><span class="sr">Legacy to Search </span>7 shipped</span>
+            </li>
+            <li class="read" data-edge="repair-e2" data-nodes="repair-n-db repair-n-hub">
+              <span class="step-num" aria-hidden="true">2</span>
+              <span class="step-text">The next routine pass reads row 7 as delivered from the primary.</span>
+              <span class="step-route"><span class="sr">Primary to Hub </span>7 delivered</span>
+            </li>
+            <li class="wait" data-edge="repair-e3" data-nodes="repair-n-hub">
+              <span class="step-num" aria-hidden="true">3</span>
+              <span class="step-text">Because the hub baseline still says delivered, the scan skips row 7.</span>
+              <span class="step-route"><span class="sr">Hub </span>skip 7</span>
+            </li>
+            <li class="read" data-edge="repair-e4" data-nodes="repair-n-db repair-n-hub">
+              <span class="step-num" aria-hidden="true">4</span>
+              <span class="step-text">A targeted Refresh reads row 7 and checks the live Search index.</span>
+              <span class="step-route"><span class="sr">Primary to Hub </span>7 delivered</span>
+            </li>
+            <li class="ok" data-edge="repair-e5" data-nodes="repair-n-hub repair-n-search" data-cell="repair-2-7" data-value="delivered">
+              <span class="step-num" aria-hidden="true">5</span>
+              <span class="step-text">Refresh restores row 7 to delivered and verifies Search readback.</span>
+              <span class="step-route"><span class="sr">Hub to Search </span>7 delivered</span>
+            </li>
+            <li class="read" data-edge="repair-e6" data-nodes="repair-n-search repair-n-hub" data-cell="repair-1-999" data-value="check">
+              <span class="step-num" aria-hidden="true">6</span>
+              <span class="step-text">A covering mirror sweep lists Search keys and discovers orphan 999.</span>
+              <span class="step-route"><span class="sr">Search to Hub </span>key 999</span>
+            </li>
+            <li class="read" data-edge="repair-e7" data-nodes="repair-n-db repair-n-hub" data-cell="repair-1-999" data-value="absent">
+              <span class="step-num" aria-hidden="true">7</span>
+              <span class="step-text">The primary confirms that key 999 does not exist.</span>
+              <span class="step-route"><span class="sr">Primary to Hub </span>no 999</span>
+            </li>
+            <li class="ok" data-edge="repair-e8" data-nodes="repair-n-hub repair-n-search" data-cell="repair-2-999" data-value="absent">
+              <span class="step-num" aria-hidden="true">8</span>
+              <span class="step-text">Mirror passes its deletion guard and runs delete 999 on Search.</span>
+              <span class="step-route"><span class="sr">Hub to Search </span>delete 999</span>
+            </li>
+          </ol>
+        </div>
+        <figcaption>Figure 3: An overdue retry corrupts row 7 in Search while the primary and the hub's remembered fingerprint both say delivered. Routine scans skip row 7 until Refresh compares against Search and restores it. Finding unknown orphan 999 requires a covering mirror sweep that lists keys from the sink itself.</figcaption>
+      </figure>
+
+      <h2>Handling Orphans and Deletes Safely</h2>
+
+      <p>Another case arises when a sink holds an extra row that no longer exists at the primary at all.</p>
+
+      <p>Repairing an order by key fixes missing or corrupted values for that key, yet if Search holds an <a href="https://aandreakis.com/posts/evolving-from-pure-cdc-to-full-data-synchronization-with-dblog-based-incremental-snapshots">orphan row</a> left behind by a side write, a dropped deletion or a source restore, scanning the primary alone will never return it and a point repair on another key will never look for it. Catching unknown orphans requires listing keys from the destination itself during a covering sweep and checking against the primary that those keys no longer exist.</p>
+
+      <p>Deleting without a transaction log carries one inherent timing race. In log-based CDC, every delete and every later re-insertion of the same key travel in commit order through one stream. When you only query current state, confirming that a key is absent reflects the moment you checked the primary rather than a position in a commit log, so if an application re-inserts that same key while a delete is in flight, the two can race until the next scan pass reads the live row again.</p>
+
+      <p>To keep deletions safe in practice, each route picks between two deletion policies: <code>preserve</code> or <code>mirror</code>. Choosing <code>preserve</code> never deletes sink rows, making it safe whenever a target table also holds data written outside ZeroCDC. Choosing <code>mirror</code> treats the entire target table or index as owned by the primary and belongs strictly on a dedicated target behind layered circuit breakers: an empty whole-table source read automatically holds the route, per-pass deletion caps (by row count or percentage of remembered keys) stop before dispatching any crossing batch and non-atomic HTTP APIs confirm absence across two consecutive passes before deleting.</p>
+
+      <p>If an external writer still touches a sink concurrently during migration, post-write readback checks detect mismatches, schedule a recovery revisit and pause that sink route if conflicts repeat continuously.</p>
+
+      <h2>Hint Read-Backs and Source Load</h2>
+
+      <p>Optional key-only hints remove scan-interval lag, yet they do so by shifting extra read work onto the source. Because a hint carries only the changed primary key rather than the row payload, the hub never trusts the caller to supply data: it queries the source back (<code>WHERE id = ANY($1)</code>) to fetch the committed row and shares that single read-back across every attached sink, while the background primary-key scan continues running to catch dropped hints, direct edits and hard deletes. Below its dedicated hint call budget, individual updates trigger immediate point reads for low latency. Under sustained write bursts, the hub deduplicates pending keys in memory and collapses up to 256 keys into a single batched primary-key lookup so read-back query rate stays bounded instead of growing one-for-one with writes.</p>
+
+      <figure id="hint-path" class="perf-fig" aria-label="How key-only hints trigger batched primary-key read-backs">
+        <div class="fig-frame">
+          <div class="cdc-head">Key-only hint read-back path</div>
+          <div class="rb-flow">
+            <div class="node node-secondary">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12"/></svg></span>
+                <span class="node-titles"><span class="role">Writers</span><strong>Application</strong></span>
+              </div>
+              <div class="node-note">commits row + sends key hint</div>
+            </div>
+
+            <div class="rb-lanes">
+              <div class="edge local next">
+                <div class="edge-meta"><span class="edge-label">1. commit write</span></div>
+                <div class="edge-track" aria-hidden="true"></div>
+              </div>
+              <div class="edge wait next">
+                <div class="edge-meta"><span class="edge-label">2. key-only hint</span></div>
+                <div class="edge-track" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="node">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg></span>
+                <span class="node-titles"><span class="role">Source</span><strong>Primary Table</strong></span>
+              </div>
+              <div class="node-note">serves writes, read-backs, scans</div>
+            </div>
+
+            <div class="rb-lanes">
+              <div class="edge read prev">
+                <div class="edge-meta"><span class="edge-label">3. = ANY($1) lookup</span></div>
+                <div class="edge-track" aria-hidden="true"></div>
+              </div>
+              <div class="edge wait prev">
+                <div class="edge-meta"><span class="edge-label">ongoing PK scan</span></div>
+                <div class="edge-track" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="node node-hub">
+              <div class="node-head">
+                <span class="node-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5L8 2z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/></svg></span>
+                <span class="node-titles"><span class="role">Single Reader</span><strong>ZeroCDC Hub</strong></span>
+              </div>
+              <div class="node-note">1 read-back shared across sinks</div>
+            </div>
+          </div>
+
+          <div class="rb-regimes">
+            <div class="rb-regime">
+              <div class="rb-regime-head">
+                <span>Quiet writes (below hint budget)</span>
+                <span class="cmp-chip wait">+1 point SELECT / hint</span>
+              </div>
+              <p>Immediate primary-key lookup shared across every attached sink for low routine latency.</p>
+            </div>
+            <div class="rb-regime">
+              <div class="rb-regime-head">
+                <span>Write bursts (above hint budget)</span>
+                <span class="cmp-chip read">Up to 256 keys / SELECT</span>
+              </div>
+              <p>Pending keys deduplicate and coalesce into batched <code>= ANY($1)</code> lookups instead of 1:1 point-select storms.</p>
+            </div>
+          </div>
+        </div>
+        <figcaption>Figure 4: Because a key-only hint carries no row payload, the hub reads the committed row back from the primary once for all attached sinks and batches bursts into multi-key lookups.</figcaption>
+      </figure>
+
+      <p>The measurements below come from a single local Docker setup built to illustrate how that read-back trade-off behaves under load rather than to claim general production numbers. Everything runs over loopback on one Apple M2 Max host: a 100,000-row, 17-column PostgreSQL order table (about 590 B per row across integers, UUIDs, timestamps, decimals, strings, two secondary indexes and a nested <code>JSONB</code> payload) pinned to two CPU cores feeds separate OpenSearch, PostgreSQL and ClickHouse containers, with writers updating five columns including <code>JSONB</code> on every commit. Real deployments vary widely in network round-trip latency, buffer-pool misses, storage I/O, row width, index fan-out, scan rate and spare primary CPU, so the exact figures below should be taken with a grain of salt and re-measured on the target workload.</p>
+
+      <p>In this setup, enabling hints drops end-to-end sink visibility from multi-second scan intervals to roughly 8 to 26 ms across all three sinks whether the 20-page/s background scanner is active or idle. On the primary side, saturating those two CPU cores with eight unthrottled writers exposes the worst-case throughput cost: background scanning alone trims peak write throughput by roughly a quarter, while emitting a hint on every write trims another sixth even as batching collapses thousands of hints per second into about 13 multi-key lookups/s and doubles read-only SQL time on the primary (Figure 5).</p>
+
+      <figure id="perf" class="perf-fig" aria-label="Measured 3-sink hinted visibility and saturated primary throughput">
+        <div class="fig-frame">
+          <div class="perf-grid">
+            <section class="perf-panel" aria-label="3-sink hinted visibility latency">
+              <div class="cdc-head">3-sink hinted visibility (100k rows)</div>
+              <div class="perf-title">Commit + read-back + sink visible <span>median of 30</span></div>
+              <div class="perf-rows" style="--kw:11ch;--vw:8ch">
+                <div class="perf-row read" style="--v:25.6%"><span class="perf-k">OpenSearch</span><span class="perf-track" aria-hidden="true"><i class="perf-bar"></i></span><span class="perf-v">7.7 ms</span></div>
+                <div class="perf-row read" style="--v:29.8%"><span class="perf-k">PostgreSQL</span><span class="perf-track" aria-hidden="true"><i class="perf-bar"></i></span><span class="perf-v">9.0 ms</span></div>
+                <div class="perf-row read" style="--v:88.0%"><span class="perf-k">ClickHouse</span><span class="perf-track" aria-hidden="true"><i class="perf-bar"></i></span><span class="perf-v">26.4 ms</span></div>
+              </div>
+              <p class="perf-note">Measured during an active 20-page/s scan (idle-scanner medians stayed within 0.5 ms). One read-back feeds all 3 sinks.</p>
+            </section>
+
+            <section class="perf-panel" aria-label="Saturated primary throughput under 8 unthrottled writers">
+              <div class="cdc-head">Saturated primary ceiling (2-core PG)</div>
+              <div class="perf-title">Peak write throughput <span>8 unthrottled writers</span></div>
+              <div class="perf-rows" style="--kw:12.5ch;--vw:17ch">
+                <div class="perf-row" style="--v:100%"><span class="perf-k">Hub stopped</span><span class="perf-track" aria-hidden="true"><i class="perf-bar perf-neutral"></i></span><span class="perf-v">10,416 TPS</span></div>
+                <div class="perf-row wait" style="--v:76.5%"><span class="perf-k">Scan only</span><span class="perf-track" aria-hidden="true"><i class="perf-bar"></i></span><span class="perf-v">7,973 TPS <em>-23.5%</em></span></div>
+                <div class="perf-row wait" style="--v:64.2%"><span class="perf-k">Scan + hints</span><span class="perf-track" aria-hidden="true"><i class="perf-bar"></i></span><span class="perf-v">6,692 TPS <em>-35.8%</em></span></div>
+              </div>
+              <p class="perf-note">Read-only SQL per 8 s leg doubled from <b>201 ms</b> (scanning) to <b>404 ms</b> (hints coalesced to ~247 keys across 12.8 lookups/s).</p>
+            </section>
+          </div>
+        </div>
+        <figcaption>Figure 5: Hinted sink visibility and saturated primary write throughput in the local 100,000-row, 17-column benchmark (two-core PostgreSQL primary feeding OpenSearch, PostgreSQL and ClickHouse).</figcaption>
+      </figure>
+
+      <p>Saturation represents the ceiling rather than normal operation. When the same primary serves a steady <code>1,000 TPS</code> five-column write workload with spare capacity available, all three modes sustain the full offered write rate. Instead of reducing throughput, the extra read-backs show up in primary CPU and tail commit latency, lifting CPU usage from <code>7.9%</code> under scanning alone to <code>15.1%</code> of the two cores and moving <code>p95</code> commit latency from roughly <code>1 ms</code> to <code>2 ms</code> as updates coalesce into small ~4.6-key lookups (Figure 6).</p>
+
+      <figure id="perf-1k" class="num-fig" aria-label="Primary metrics under steady 1,000 TPS write traffic">
+        <div class="fig-frame">
+          <div class="cdc-head">Moderate write traffic: 1,000 TPS offered (2-core PG, 17 cols, 8 s legs)</div>
+          <div class="num-table" role="table" aria-label="Primary database metrics at 1,000 TPS across hub modes">
+            <div class="num-row num-head" role="row">
+              <div role="columnheader">Hub mode</div>
+              <div role="columnheader">Achieved TPS</div>
+              <div role="columnheader">Commit p50</div>
+              <div role="columnheader">Commit p95</div>
+              <div role="columnheader">CPU (2 cores)</div>
+              <div role="columnheader">Read-only SQL</div>
+            </div>
+            <div class="num-row num-base" role="row">
+              <div class="num-name" role="rowheader">Hub stopped</div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Achieved TPS</span><span>999.7</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p50</span><span>0.48 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p95</span><span>0.74 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">CPU (2 cores)</span><span>5.8%</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Read-only SQL</span><span>0 ms</span></div>
+            </div>
+            <div class="num-row" role="row">
+              <div class="num-name" role="rowheader">Scan only</div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Achieved TPS</span><span>999.8</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p50</span><span>0.54 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p95</span><span>1.05 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">CPU (2 cores)</span><span>7.9%</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Read-only SQL</span><span>125 ms (20/s)</span></div>
+            </div>
+            <div class="num-row" role="row">
+              <div class="num-name" role="rowheader">Scan + hints</div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Achieved TPS</span><span>999.8</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p50</span><span>0.74 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Commit p95</span><span>1.99 ms</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">CPU (2 cores)</span><span>15.1%</span></div>
+              <div class="num-cell" role="cell"><span class="num-col-label" aria-hidden="true">Read-only SQL</span><span>296 ms (218/s)</span></div>
+            </div>
+          </div>
+        </div>
+        <figcaption>Figure 6: Primary database metrics under a steady 1,000 TPS five-column write workload (eight open-loop writers, 20-page/s scan budget and ~4.6 keys per batched hint lookup).</figcaption>
+      </figure>
+
+      <h2>Comparing Non-CDC Approaches</h2>
+
+      <p>When transaction-log CDC is off the table, teams usually weigh four non-CDC patterns alongside ZeroCDC: transactional outboxes or database triggers, application dual writes, timestamp polling and periodic snapshot diffs. Comparing them across the full synchronization lifecycle clarifies where each one fits.</p>
+
+      <h3>Source Access and Schema Changes</h3>
+
+      <p>A transactional outbox or trigger table works without reading the database's internal replication log, yet both still require schema changes on the primary and either updating every writing service or adding synchronous trigger work to user commits. Application dual writes avoid primary DDL by pushing fan-out into every writing service. Timestamp polling avoids schema changes only if every table already carries a maintained, indexed modification column. Periodic snapshot dumps and ZeroCDC sit at the strictest boundary: both operate with read-only access to the source, which also lets them read from etcd or HTTP APIs where triggers and outboxes do not exist.</p>
+
+      <h3>Event History Versus Current State</h3>
+
+      <p>Because outboxes and triggers record each mutation inside the committing transaction, they preserve every intermediate state change in order. Whenever a downstream consumer sends payment emails, charges cards or maintains an audit ledger, an outbox remains the right non-CDC design. Every read-only method observes current state rather than history, so intermediate reversals between reads disappear. Within read-only methods, as shown earlier, <code>updated_at</code> and <code>pk &gt; last_seen</code> pollers silently miss hard deletes and slow out-of-order commits, whereas full snapshot diffs and ZeroCDC capture net row state and verified deletions across all writers.</p>
+
+      <h3>Filling Empty Sinks and Repairing Drift</h3>
+
+      <p>Keeping a sink aligned with a live primary is a continuous synchronization loop: ongoing mutations must keep landing, a brand-new empty sink starts as an initial gap that must be filled with existing rows and any drift that opens later (missing rows, stale values or orphan rows) must also be closed while writes continue. Outboxes, triggers and dual writes only push new mutations going forward, so filling an empty sink or adding a second sink months later requires building a separate backfill job. With dual writes, teams also bolt on periodic repair scripts to patch dropped writes, creating a race whenever the application and the script write to the sink independently without a shared synchronization point. If a backfill or repair script reads an older value <code>V1</code> just before a live request commits <code>V2</code> and writes <code>V2</code> to the sink, the slower script can arrive second, overwrite <code>V2</code> backward to <code>V1</code> and exit, leaving the sink stuck on stale state.</p>
+
+      <p>Making the hub the sole authority writing to each sink eliminates that conflict across both initial backfills and later repairs. Applications commit only to the primary (and may send payload-free key hints), while online chunked backfills for newly attached sinks, ongoing page scans, hint lookups and three-way <code>Refresh</code> repairs all serialize through the hub's per-sink keyed queue with at most one batch in flight. Standalone snapshot-diff scripts fill an empty sink on their first dump and avoid dual writes in request handlers, yet still compare only today's source dump against yesterday's source dump, leaving silent downstream corruption invisible unless you reload the whole target.</p>
+
+      <h3>Primary Read Load and Table Scale</h3>
+
+      <p>The honest price of giving up primary writes and logs is recurring read load. Application dual writes add no extra reads to the primary, outboxes and triggers scale their steady-state work with write rate and every full scan scales with table size. For a single small table refreshed hourly or daily with no competing sink edits, a periodic snapshot dump or table swap is simpler to run than a persistent local hub. ZeroCDC earns its keep when a live table that you can only query with read access must stay reasonably fresh across one or more sinks without full-table dump bursts: optional key hints keep common-case latency low through targeted point selects back to the primary, while throttled background scans bound ongoing read pressure, isolate slow sinks in local SQLite queues and verify live sink agreement. Multi-page scans still do not form a single cross-table transactional snapshot and tables must expose a single ordered key that fits comfortably within your scan budget and local fingerprint store.</p>
+
+      <figure id="compare" class="cmp-fig" aria-label="Summary of non-CDC replication approaches">
+        <div class="fig-frame">
+          <div class="cdc-head">Non-CDC approaches at a glance</div>
+          <div class="cmp-table" role="table" aria-label="Non-CDC approaches compared across setup, live changes, filling an empty sink, drift repair and source load">
+            <div class="cmp-row cmp-head" role="row">
+              <div role="columnheader">Approach</div>
+              <div role="columnheader">Setup</div>
+              <div role="columnheader">Live changes</div>
+              <div role="columnheader">Empty sink</div>
+              <div role="columnheader">Drift repair</div>
+              <div role="columnheader">Source load</div>
+            </div>
+            <div class="cmp-row" role="row">
+              <div class="cmp-name" role="rowheader"><strong>Outbox or Triggers</strong></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Setup</span><span class="cmp-chip wait">Table or trigger</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Live changes</span><span class="cmp-chip ok">Event history</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Empty sink</span><span class="cmp-chip wait">Needs backfill</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Drift repair</span><span class="cmp-chip wait">Drift unseen</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Source load</span><span class="cmp-chip ok">Scales with writes</span></div>
+            </div>
+            <div class="cmp-row" role="row">
+              <div class="cmp-name" role="rowheader"><strong>Dual Writes</strong></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Setup</span><span class="cmp-chip wait">All writing apps</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Live changes</span><span class="cmp-chip bad">Drops on crash</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Empty sink</span><span class="cmp-chip wait">Needs backfill</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Drift repair</span><span class="cmp-chip bad">Races live writes</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Source load</span><span class="cmp-chip ok">No extra reads</span></div>
+            </div>
+            <div class="cmp-row" role="row">
+              <div class="cmp-name" role="rowheader"><strong>Timestamp Polling</strong></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Setup</span><span class="cmp-chip wait">Indexed timestamp</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Live changes</span><span class="cmp-chip bad">Misses deletes</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Empty sink</span><span class="cmp-chip wait">If rows stamped</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Drift repair</span><span class="cmp-chip wait">Drift unseen</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Source load</span><span class="cmp-chip read">Index range scan</span></div>
+            </div>
+            <div class="cmp-row" role="row">
+              <div class="cmp-name" role="rowheader"><strong>Snapshot Diff</strong></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Setup</span><span class="cmp-chip ok">Read-only access</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Live changes</span><span class="cmp-chip read">Current state</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Empty sink</span><span class="cmp-chip read">Full dump</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Drift repair</span><span class="cmp-chip wait">Full reload</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Source load</span><span class="cmp-chip wait">Full dump bursts</span></div>
+            </div>
+            <div class="cmp-row cmp-hub" role="row">
+              <div class="cmp-name" role="rowheader"><strong>ZeroCDC Hub</strong></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Setup</span><span class="cmp-chip ok">Read-only access</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Live changes</span><span class="cmp-chip read">Current state</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Empty sink</span><span class="cmp-chip ok">Online chunks</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Drift repair</span><span class="cmp-chip ok">In-place repair</span></div>
+              <div class="cmp-cell" role="cell"><span class="cmp-col-label" aria-hidden="true">Source load</span><span class="cmp-chip wait">Chunk scan + reads</span></div>
+            </div>
+          </div>
+        </div>
+        <figcaption>Figure 7: Comparing non-CDC synchronization approaches across source setup, live changes, filling an empty sink, drift repair and steady-state source load.</figcaption>
+      </figure>
+
+      <h2>Closing</h2>
+
+      <p>When a database exposes a transaction log and you are allowed to read it, log-based CDC remains the most direct way to replicate changes as they happen. When no change log is available, ZeroCDC provides a practical way to keep downstream stores in sync and repair drift in place: one local hub shares chunked primary-key scans across sinks, acts as the single synchronization point for both routine updates and live repairs and checks the primary against live sink state without touching the source schema or application write path.</p>
+
+      <p>The full paper, <a href="https://arxiv.org/abs/2612.49671"><em>ZeroCDC: One-to-Many Database Replication Without a Change Log</em></a>, covers the complete protocol, engine adapters, formal verification in Lean 4 and TLA+ and local container benchmarks. Its theoretical companion, <a href="https://arxiv.org/abs/2612.25885"><em>Foundations of State Replication Without a Change Log</em></a>, studies the general limits and resource bounds of replicating state from read-only queries. To try ZeroCDC locally, see the <a href="https://aandreakis.com/zerocdc">ZeroCDC overview</a>, the open-source <a href="https://github.com/aandreakis/zerocdc">Rust reference implementation</a> and the <a href="https://github.com/aandreakis/zerocdc/blob/main/docs/practitioner-guide.md">practitioner guide</a>.</p>
+    </article>
+    <footer class="more">
+      <p><a href="https://aandreakis.com/zerocdc">ZeroCDC overview</a> <a href="https://arxiv.org/abs/2612.49671">Systems paper (arXiv:2612.49671)</a> <a href="https://arxiv.org/abs/2612.25885">Theory paper (arXiv:2612.25885)</a> <a href="https://github.com/aandreakis/zerocdc">Rust repository</a> <a href="https://github.com/aandreakis/zerocdc/blob/main/docs/practitioner-guide.md">Practitioner guide</a></p>
+      <div>Related writing</div>
+      <ul>
+        <li><a href="https://aandreakis.com/posts/change-data-capture-doesnt-solve-dual-writes">Change-Data-Capture Doesn't Solve Dual-Writes</a></li>
+        <li><a href="https://aandreakis.com/dblog">An introduction to DBLog</a></li>
+        <li><a href="https://aandreakis.com/posts/evolving-from-pure-cdc-to-full-data-synchronization-with-dblog-based-incremental-snapshots">Evolving from Pure CDC to Full Data Synchronization with DBLog-Based Incremental Snapshots</a></li>
+      </ul>
+    </footer>
+  </main>
+  <footer class="elsewhere">
+    <a href="https://aandreakis.com/">Home</a>
+    <a href="https://aandreakis.com/zerocdc">ZeroCDC</a>
+    <a href="https://aandreakis.com/dblog">DBLog</a>
+    <a href="https://aandreakis.com/rss.xml">RSS</a>
+    <a href="https://aandreakis.com/llms.txt">llms.txt</a>
+  </footer>
+</body>
+</html>

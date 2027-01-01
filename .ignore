@@ -1,0 +1,7 @@
+# Exclude generated local outputs from default search tools.
+.tools/
+dist/
+bundle_extras/
+.local/
+target/
+.lake/

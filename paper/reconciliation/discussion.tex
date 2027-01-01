@@ -1,0 +1,219 @@
+\section{Formal verification}\label{sec:verified}
+
+Subtle failures in state reconciliation require only a few
+operations in an unexpected order, such as repairing one
+sink just before the primary reverts a value, receiving an
+acknowledgment after queuing a newer row or retrying a
+deletion whose earlier request timed out in flight. To rule
+out protocol-level bugs of this kind, we prove invariants
+of the abstract protocol in Lean~4~\cite{lean4_2021} and
+check bounded concurrent executions involving scans,
+writes, crashes and recovery in TLA+~\cite{tlaplus2002}.
+Both formalizations distinguish the authoritative primary
+row, the fingerprint and queue entries saved in the hub and
+the value an application query actually reads from each
+sink, because an earlier request still in transit or
+awaiting index refresh can continue affecting downstream
+readers.
+
+\textbf{Skipping unchanged rows.} A route past Bootstrap
+skips a live row only when its remembered fingerprint
+matches the copied columns, carries no dirty mark and
+lies outside active and pending recovery ranges. Repairing
+one sink marks its fingerprint dirty whenever the source
+differs from the remembered digest (including confirmed
+absence on a preserving route), ensuring that a later
+source reversion or identical reinsertion is delivered
+without causing other sinks to skip their updates.
+
+\textbf{Retrying writes.} Keeping at most one waiting
+write and one attempted write per key ensures that an
+acknowledgment for an earlier attempt never clears a newer
+waiting update, while replacing a waiting write preserves
+any earlier repair cutoff. Marking timed-out or pre-restart
+attempts uncertain forces readback verification on retry
+and prevents a later pre-send failure from refunding a
+deletion allowance.
+
+\textbf{Removing rows.} Incomplete or failed source
+responses never establish absence. Per-pass deletion
+limits use the pre-pass remembered key count so sink-only
+orphans absent from the baseline do not inflate the
+denominator, halting the route before any batch would
+cross the cap. On non-atomic sources, deletions also
+require two negative lookups across distinct passes, while
+any live observation resets suspicion.
+
+\textbf{Convergence.} Conditional Lean~4 theorems prove
+per-key convergence once a source row's copied columns
+stop changing under the service, coverage, storage and
+repair conditions of Section~\ref{sec:choose}, while
+symmetry-free temporal TLC checks verify multi-sink
+convergence over bounded two-route runs once the source
+settles with at least one live key. Separate active and
+pending recovery sets also preserve ranges added mid-pass.
+
+A companion paper establishes a lower bound on repairing
+silent drift~\cite{loglesstheory2026}. With one unknown
+drifted row among \(N\) candidates and \(q < N\)
+individual sink reads, any sound repair can require
+\(N - q\) destination writes in the worst case, so a
+pipeline that never reads the sink (\(q = 0\)) may have to
+rewrite all \(N\) rows even if primary reads are free.
+Compare-before-write \emph{Refresh}
+pays that paged inspection cost so destination writes scale
+with actual discrepancies rather than table size, matching
+the 120 logical writes in Section~\ref{sec:v2drift}.
+
+\textbf{Verification artifacts and boundaries.} Lean~4
+checks 225 theorems across seven protocol modules with
+zero \id{sorry} placeholders, fresh kernel replay and only
+the standard axioms (\id{propext}, \id{Classical.choice}
+and \id{Quot.sound}). In TLA+, 28 modules define 237
+registered TLC~\cite{tlc1999} configurations following
+model-before-code and trace-guided testing
+practices~\cite{aws_fm2015,mocket2023}. Within their
+configured bounds, 26 clean safety checks and 12
+symmetry-free temporal checks explore exhaustively.
+Alongside three trace exports, 167 safety and 29 temporal
+negative-control mutations confirm that removing individual
+protocol guards produces counterexamples. In the
+Rust workspace, 129 unit tests (including 54 adversarial
+regressions), two model-trace replay fixtures, 11
+integration tests and eight live Docker fault suites
+exercise the implementation. Building two independent
+prototypes strictly from the specification also uncovered
+an ordering detail on preserving-route absence: comparing
+against the remembered fingerprint before recording a
+repair exclusion ensures that a later identical reinsertion
+stays marked dirty.
+
+These formal results verify the abstract protocol under
+explicit environment assumptions: the source must return
+authoritative results in consistent primary-key order,
+local SQLite commits must survive restarts, distinct values
+encountered by the hub must not collide under SHA-256 and
+sinks must eventually make successful writes visible.
+Unlike end-to-end verified systems such as IronFleet, Verdi
+and Igloo~\cite{ironfleet2015,verdi2015,igloo2020}, our
+Rust implementation, SQLite store and database adapters
+have no machine-checked refinement proof connecting
+executable code to the abstract models.
+
+\section{Related work}\label{sec:discuss}
+
+DBLog copies existing rows in primary-key chunks while a
+connector continues reading the transaction
+log~\cite{dblog2020}, Generalized DBLog formalizes the
+conditions under which chunk reads combine safely with the
+change stream~\cite{gendblog2026} and a subsequent
+extension uses keys absent from bracketed chunks to remove
+orphan rows downstream~\cite{orphans2026}. All three
+designs rely on source-log access that read-only database
+roles withhold, while stream-only connectors do not read
+sinks back during chunk passes unless paired with an
+external drift process. Operating without source-log access also changes
+delete-reinsert ordering. A log places a deletion ahead of
+a later reinsertion of the same key. Read-only queries
+prove absence only at the instant checked, so a concurrent
+reinsertion can race an in-flight deletion until a later
+visit reconciles the row.
+
+Applications that must act on every state transition or
+maintain general relational views over delta streams
+require an ordered event history from a commit
+log~\cite{olep2019}, database triggers or a transactional
+outbox~\cite{dualwrite2026} feeding incremental view
+maintenance engines such as
+DBSP~\cite{dbsp2023}. Even with a commit log, recovering
+unfinished side-effecting deliveries without duplicating or
+dropping effects requires sink-side acceptance evidence and
+fencing~\cite{dualwrite2026}. ZeroCDC targets current-state
+copies rather than transition-triggered side effects or
+cross-table incremental joins, letting the hub coalesce
+intermediate updates and retry the latest primary row
+idempotently through one queue per sink.
+
+Early data-warehousing work distinguished sources exposing
+logs, queryable tables or periodic snapshots~\cite{widom1995}.
+Snapshot differencing finds net source changes by comparing
+successive copies~\cite{labio1996}, whereas differential
+refresh schemes~\cite{lindsay1986} and transactionally
+maintained change indexes such as CloudKit~\cite{shraer2018}
+rely on source-side auxiliary tables or storage-engine
+cursors with bounded tombstone retention. Polling a
+modification timestamp avoids source logs when every writer
+maintains the column, yet it misses hard deletions and
+pre-commit timestamps that commit out of
+order~\cite{jensen2001}. ZeroCDC keeps per-sink digests
+locally without modifying the source schema and extends
+comparison to what each sink currently returns.
+
+When both endpoints can compute matching summaries over key
+ranges, Merkle trees and hierarchical range
+checksums~\cite{coelho2006,merkle1987,dynamo2007},
+polynomial set sketches~\cite{minsky2003} and invertible
+Bloom lookup tables~\cite{iblt2011,eppstein2011} locate
+small differences with less network transfer than streaming
+rows. Those schemes require compatible representations and
+endpoint-side summary computation across stores, whereas
+ZeroCDC streams
+full rows to the local hub during scans and audits so
+read-only sources can replicate to heterogeneous engines.
+
+Retaining deletion records while delayed updates remain
+possible echoes epidemic anti-entropy~\cite{demers1987}.
+Time-bounded leases exclude stale writers under bounded
+clock drift when writers
+cooperate~\cite{leases1989,memcache2013}, lock sequencers
+let storage servers reject superseded
+clients~\cite{chubby2006} and state-reconciling controllers
+must account for requests still in flight~\cite{anvil2024}.
+Because the hub cannot fence an in-transit request against
+a sink that ignores client fencing tokens, it keeps one
+batch in flight per sink. It verifies readback on uncertain
+retries and repairs and relies on subsequent passes if a
+delayed packet lands.
+
+\section{Conclusion}\label{sec:conclusion}
+
+When a primary database exposes its transaction log and
+grants replication access, log-based CDC remains the more
+direct way to propagate changes without rescanning tables,
+just as consumers that act on every intermediate transition
+need an event log or transactional outbox. Derived
+stores such as search indexes, caches and analytical tables
+that only require current row state still need an online
+initial copy, ongoing updates and a safe way to recover
+when downstream data drifts under read-only source access.
+ZeroCDC coordinates those tasks through one local hub with
+no source-log access or schema changes. It shares
+primary-key scans across sinks and inspects live
+destinations during audits and repairs, fixing missing
+rows, wrong values and dedicated-sink orphans that
+source-only checks miss.
+
+Giving up source logs and helper objects shifts recurring
+read work onto the primary and ties full-pass duration and
+local fingerprint storage to table size. In our local
+100,000-row container tests, a PostgreSQL primary
+sustained 1,000 offered transactions per second in every
+mode, absorbing the extra reads in higher CPU use and
+commit latency. Eight unthrottled writers saw peak
+throughput fall by 23.5\% under background scanning and
+35.8\% with per-commit hints. Although a single full-table
+snapshot query finished an unchanged pass faster than paged
+scanning, per-sink digests used 4.49 times less compacted
+local storage and let three-way \emph{Refresh} repair 120
+silent discrepancies in one sink without rewriting the
+other.
+
+For a small table refreshed infrequently, a scheduled
+snapshot dump or reload can be simpler to run than a
+persistent hub. ZeroCDC suits ordered-key tables whose scan
+interval and local digests fit within primary read budgets
+and disk capacity when several sinks need to stay fresh and
+recoverable in place without dual-write races. Future work
+includes composite primary keys, multi-host hub
+availability, production rollout studies and sink-enforced
+fencing against delayed writes.

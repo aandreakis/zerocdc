@@ -1,0 +1,32 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas]
+\path[zc/panel, draw=black!45] (2.55,3.21) rectangle (8.93,3.98);
+\path[zc/panel, draw=black!45] (9.23,3.21) rectangle (15.08,3.98);
+\node at (5.74,3.60) {Pass \(g\), already in progress};
+\node at (12.155,3.60) {Pass \(g+1\), opened after enrollment};
+\foreach \x/\l in {2.92/3,4.26/7,8.04/9,10.16/3,12.16/7,14.16/9}{
+ \draw[zc/guide] (\x,3.21) -- (\x,.36);
+ \node[zc/key, minimum width=.76cm] at (\x,2.69){\l};
+}
+\foreach \y/\name in {2.69/Primary,1.7/Search,.70/Reporting}
+  \node[zc/txt, zc/head] at (0,\y) {\name};
+\draw[zc/arrow] (2.43,1.7) -- (15.16,1.7);
+\draw[zc/arrow] (6.15,.7) -- (15.16,.7);
+\draw[densely dashed, draw=black!88] (6.15,3.21) -- (6.15,.06);
+\node[align=center, zc/mask, inner sep=2.5pt] at (6.15,2.61) {Enroll\\reporting};
+\node[zc/note, zc/mask] at (5.13,.7) {no route yet};
+\foreach \x in {2.92,4.26,10.16,12.16,14.16}
+  \node[zc/open] at (\x,1.70) {};
+\foreach \x/\y in {8.04/1.7,8.04/.7,10.16/.7,12.16/.7,14.16/.7}
+  \node[zc/solid] at (\x,\y){};
+\node[zc/mask] at (8.04,2.15) {changed};
+\node[zc/mask] at (12.16,2.15) {unchanged};
+\node[zc/open] at (2.6,-.22) {};
+\node[zc/txt] at (2.82,-.22) {skip on equality};
+\node[zc/solid] at (5.3,-.22) {};
+\node[zc/txt] at (5.52,-.22) {record delivery};
+\draw[decorate, decoration={brace, mirror, amplitude=3.7pt}, draw=black!70] (9.68,.42) -- (14.65,.42)
+ node[midway, below=4pt]{seed all three};
+\end{tikzpicture}
+\end{equation*}}

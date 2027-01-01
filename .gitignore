@@ -1,0 +1,35 @@
+# Formal verification and Rust build artifacts
+.lake/
+target/
+.tools/
+states/
+
+# Benchmark raw logs (> 1 MiB, archived in Zenodo bundle_extras/)
+bench/raw/
+benchmarks/raw/
+*.raw.log
+*.bench.log
+
+# LaTeX build artifacts (keep paper/figures/*.pdf tracked)
+paper/build/
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz
+
+# Generated Zenodo release bundles and staged offline tool
+/bundle_extras/
+dist/
+
+# Python bytecode and OS metadata
+__pycache__/
+*.pyc
+*.out
+.DS_Store
+.local/
+figures/build/

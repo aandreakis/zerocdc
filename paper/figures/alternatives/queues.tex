@@ -1,0 +1,105 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\sffamily\footnotesize,
+  >={Stealth[length=2mm,width=1.5mm]},
+  op/.style={draw=black!75, line width=0.5pt, fill=white, align=center, inner sep=1pt},
+  store/.style={draw=black!55, line width=0.5pt, fill=black!12, align=center, inner sep=1pt},
+  flow/.style={->, line width=0.6pt, draw=black!80},
+  hint/.style={->, line width=0.6pt, draw=black!80, dash pattern=on 2pt off 1.5pt},
+  slow/.style={->, line width=0.6pt, draw=black!55, dash pattern=on 2pt off 1.5pt},
+  refresh/.style={->, line width=1.6pt, draw=black!85, dash pattern=on 4pt off 2pt},
+  tag/.style={inner sep=1pt, align=center},
+  note/.style={inner sep=0pt, align=left, text width=2.15cm}
+]
+% ---------- Hub frame (charcoal hero) ----------
+\draw[black!80, line width=1.2pt, fill=white] (3.4,0.95) rectangle (9.85,6.65);
+\fill[black!80] (3.4,6.15) rectangle (9.85,6.65);
+\node[text=white, font=\sffamily\footnotesize\bfseries] at (6.625,6.4)
+  {Hub, guarded by a local process lock};
+
+% ---------- Application and source ----------
+\node[op, minimum width=2cm, minimum height=0.8cm] (app) at (1.0,5.35) {application};
+\node[store, minimum width=2cm, minimum height=1.2cm] (src) at (1.0,3.55)
+  {SQL primary\\authoritative};
+\draw[flow] (1.0,4.95) -- (1.0,4.15);
+\node[tag, anchor=west, align=left] at (1.1,4.55) {commit,\\no Hub in path};
+
+% optional lossy hint
+\draw[hint] (2.0,5.35) -- (3.6,5.35);
+\node[tag, anchor=south] at (2.7,5.42) {optional\\lossy\\key hint};
+
+% read-only page read
+\draw[flow] (2.0,3.55) -- (3.6,3.55);
+\node[tag, anchor=south] at (2.7,3.6) {read only};
+\node[tag, anchor=north] at (2.7,3.5) {page reads};
+
+% ---------- Shared front of the Hub ----------
+\node[op, minimum width=1.4cm, minimum height=0.8cm] (sched) at (4.3,5.35) {page\\scheduler};
+\node[op, line width=0.9pt, minimum width=1.4cm, minimum height=1.2cm] (read) at (4.3,3.55)
+  {shared\\bounded\\page read};
+\draw[flow] (4.3,4.95) -- (4.3,4.15);
+\node[tag] at (4.3,2.25) {routes drain\\separately};
+
+% fan-out bus
+\draw[line width=0.6pt, black!80] (5.0,3.55) -- (5.33,3.55);
+\draw[line width=0.6pt, black!80] (5.33,1.75) -- (5.33,5.35);
+\draw[flow] (5.33,5.35) -- (5.625,5.35);
+\draw[flow] (5.33,3.55) -- (5.625,3.55);
+\draw[flow] (5.33,1.75) -- (5.625,1.75);
+\fill[black!80] (5.33,3.55) circle (1.2pt);
+\fill[black!80] (5.33,4.45) circle (1.4pt);
+
+% ---------- Route lane: PostgreSQL (y = 5.35) ----------
+\node[op, minimum width=1.15cm, minimum height=1.2cm] at (6.2,5.35) {compare};
+\node[op, minimum width=2.5cm, minimum height=0.47cm] at (8.45,5.665) {obligations};
+\node[op, minimum width=2.5cm, minimum height=0.47cm] at (8.45,5.035) {PostgreSQL reader};
+\node[store, minimum width=1.75cm, minimum height=1.2cm] at (11.525,5.35) {PostgreSQL};
+\draw[flow] (6.775,5.665) -- (7.2,5.665);
+\draw[flow] (7.2,5.035) -- (6.775,5.035);
+\draw[flow] (9.7,5.665) -- (10.65,5.665);
+\draw[flow] (10.65,5.035) -- (9.7,5.035);
+\node[tag, anchor=south] at (10.25,5.7) {apply};
+\node[tag, anchor=north] at (10.25,5.0) {read};
+
+% ---------- Route lane: Search (y = 3.55) ----------
+\node[op, minimum width=1.15cm, minimum height=1.2cm] at (6.2,3.55) {compare};
+\node[op, line width=0.9pt, minimum width=2.5cm, minimum height=0.47cm] at (8.45,3.865) {obligations};
+\node[op, minimum width=2.5cm, minimum height=0.47cm] at (8.45,3.235) {Search reader};
+\node[store, minimum width=1.75cm, minimum height=1.2cm] at (11.525,3.55) {Search index};
+\draw[flow] (6.775,3.865) -- (7.2,3.865);
+\draw[flow] (7.2,3.235) -- (6.775,3.235);
+\draw[flow] (9.7,3.865) -- (10.65,3.865);
+\draw[flow] (10.65,3.235) -- (9.7,3.235);
+\node[tag, anchor=south] at (10.25,3.9) {apply};
+\node[tag, anchor=north] at (10.25,3.2) {read};
+
+% forced Refresh bypasses comparison for the chosen route
+\draw[refresh] (5.33,4.45) -- (8.45,4.45) -- (8.45,4.1);
+\node[tag, fill=white, font=\sffamily\footnotesize\bfseries] at (6.55,4.45) {forced Refresh};
+
+% ---------- Route lane: warehouse (y = 1.75), lagging ----------
+\node[op, minimum width=1.15cm, minimum height=1.2cm] at (6.2,1.75) {compare};
+\node[op, minimum width=2.5cm, minimum height=0.47cm] at (8.45,2.065) {rescan pending};
+\node[op, minimum width=2.5cm, minimum height=0.47cm] at (8.45,1.435) {warehouse reader};
+\node[store, minimum width=1.75cm, minimum height=1.2cm] at (11.525,1.75) {warehouse};
+\draw[flow] (6.775,2.065) -- (7.2,2.065);
+\draw[flow] (7.2,1.435) -- (6.775,1.435);
+\draw[slow] (9.7,2.065) -- (10.65,2.065);
+\draw[flow] (10.65,1.435) -- (9.7,1.435);
+\node[tag, anchor=south] at (10.25,2.1) {slow};
+\node[tag, anchor=north] at (10.25,1.4) {read};
+
+% ---------- Direct annotations ----------
+\node[note, anchor=west] at (12.55,5.35) {Follow can skip equal rows.};
+\node[note, anchor=west] at (12.55,3.55) {Refresh bypasses equality here.};
+\node[note, anchor=west] at (12.55,1.75) {Overflow calls for a full route scan.};
+
+% ---------- Source boundary statement ----------
+\node[anchor=north west, inner sep=0pt, text width=14.7cm, align=left] at (0,0.75)
+  {The Hub needs no source-log access, replication privileges or changes to the source.
+   The source keeps its ordinary crash-recovery log.
+   Thin dashed arrows are optional or slow.};
+\end{tikzpicture}
+\end{equation*}}

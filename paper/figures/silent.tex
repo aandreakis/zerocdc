@@ -1,0 +1,29 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\footnotesize,>=Stealth,
+  lbl/.style={anchor=west,inner sep=0pt,font=\sffamily\bfseries\footnotesize}]
+\node[lbl] at (0,4.59) {Order 7};
+\node[lbl] at (0,3.44) {Primary};
+\node[lbl] at (0,2.30) {Last read};
+\node[lbl] at (0,1.16) {Search};
+\foreach \x/\what in {3.51/Caught up,6.73/Late write,9.95/Follow,13.17/Refresh}{
+  \node[font=\sffamily\bfseries\footnotesize] at (\x,4.59) {\what};
+  \draw[black!20] (\x,4.19) -- (\x,.78);
+  \foreach \y in {3.44,2.30}{
+     \node[fill=black!7,minimum width=2.91cm,minimum height=.61cm,rounded corners=1pt] at (\x,\y) {Paid};
+  }
+}
+\foreach \x in {3.51,13.17}{
+   \node[fill=black!7,minimum width=2.91cm,minimum height=.61cm,rounded corners=1pt] at (\x,1.16) {Paid};
+}
+\foreach \x in {6.73,9.95}{
+   \node[fill=black!82,text=white,minimum width=2.91cm,minimum height=.61cm,rounded corners=1pt] at (\x,1.16) {Pending};
+}
+\foreach \x in {9.95,13.17}{\draw[->,semithick] (\x,3.13) -- (\x,2.63);}
+\draw[->,semithick] (13.17,1.99) -- (13.17,1.49);
+\draw[->,semithick] (5.11,.2) -| (6.73,.82);
+\node[anchor=east] at (5.08,.2) {Old application retry};
+\node at (9.95,.2) {Equal, skip};
+\node at (13.17,.2) {Replace and verify};
+\end{tikzpicture}
+\end{equation*}}

@@ -1,0 +1,69 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas]
+% Panel (a): one blocked reader with a three-page queue. Each square is 16 keys.
+\def\sq#1#2#3{\draw[#3] ({2.55+(#1)*.40},{#2-.16}) rectangle ++(.32,.32);}
+\def\sub#1{\\[-1pt]{\fontsize{8}{9.6}\selectfont\color{black!62}#1}}
+\node[zc/txt, zc/head] at (0,4.32) {(a) A stalled fifth reader};
+\node[zc/txt] at (0,3.75) {Source};
+\node[zc/txt] at (0,3.25) {Readers 1 to 4};
+\node[zc/txt] at (0,2.75) {Reader 5};
+\foreach \i in {0,...,7}{
+  \ifnum\i<6 \sq{\i}{3.75}{zc/page full}\sq{\i}{3.25}{zc/page full}\else\sq{\i}{3.75}{zc/page idle}\fi
+}
+\foreach \i in {0,1,2}{
+  \sq{\i}{2.75}{zc/page kept}
+  \node[zc/note, text=black!88] at ({2.71+\i*.40},2.75) {\the\numexpr\i+1\relax};
+}
+\foreach \i in {3,4,5}{\sq{\i}{2.75}{zc/page spilled}}
+\node[zc/note, zc/txt] at (5.0,2.75) {queue full, 48 keys spill};
+\draw[zc/divider] (0,2.42) -- (9.05,2.42);
+\node[zc/txt, zc/head] at (0,2.08) {Reader 5, pass after release};
+\node[zc/note, anchor=east] at (7.75,2.08) {items};
+\node[zc/note, anchor=east] at (9.05,2.08) {calls};
+\node[zc/txt, align=left] at (0,1.5) {Reread all\sub{whole-table scope}};
+\node[zc/txt, align=left] at (0,.75) {Key-set scope\sub{scoped keys}};
+\foreach \i in {0,...,10}{\sq{\i}{1.5}{zc/page full}}
+\foreach \i in {0,...,8}{\sq{\i}{.75}{zc/page full}}
+\node[anchor=east] at (7.75,1.5) {176};
+\node[anchor=east] at (9.05,1.5) {18};
+\node[anchor=east] at (7.75,.75) {144};
+\node[anchor=east] at (9.05,.75) {12};
+% Unlocked control: 96 items over update and repeat combined, 9 calls per pass.
+\draw[densely dashed, draw=black!70, line width=.6pt] (4.91,.45) -- (4.91,1.82);
+\node[zc/note, anchor=north] at (4.91,.42) {96 unlocked, update + repeat};
+\node[zc/note, anchor=north east] at (9.05,.42) {9 unlocked};
+\draw[zc/page kept] (0,-.34) rectangle ++(.22,.22);
+\node[zc/note, zc/txt] at (.3,-.23) {retained slot};
+\draw[zc/page spilled] (2.25,-.34) rectangle ++(.22,.22);
+\node[zc/note, zc/txt] at (2.55,-.23) {spilled keys};
+\node[zc/note, zc/txt] at (4.3,-.23) {each square is 16 keys};
+% Panel (b): confirmed delivery items during the repair trace, log scale.
+\draw[zc/divider] (9.5,-.35) -- (9.5,4.5);
+\def\lx#1{12.85+log10(#1)*.70}
+\node[zc/txt, zc/head] at (9.8,4.32) {(b) Confirmed delivery items during repair};
+\node[zc/open] at (9.9,3.8) {};
+\node[zc/note, zc/txt] at (10.05,3.8) {whole-table scope};
+\node[zc/solid] at (12.35,3.8) {};
+\node[zc/note, zc/txt] at (12.5,3.8) {key-set scope};
+\foreach \j/\lab in {0/1,1/10,2/10\textsuperscript{2},3/10\textsuperscript{3},4/10\textsuperscript{4}}{
+  \draw[zc/guide] ({12.85+\j*.70},.80) -- ({12.85+\j*.70},3.48);
+  \draw[zc/rule] ({12.85+\j*.70},.80) -- ({12.85+\j*.70},.73);
+  \node[zc/note, anchor=north] at ({12.85+\j*.70},.68) {\lab};
+}
+\draw[zc/rule] (12.85,.80) -- (15.79,.80);
+\node[zc/note] at (14.32,.05) {confirmed delivery items, log scale};
+% Matched rows: 3-update overlap and sparse keys from overlap-matched, restart and unchanged from overlap-format3.
+\foreach \y/\name/\old/\oldlab/\new in {3.2/3-update overlap/12289/{12,289}/4, 2.55/Restarted recovery/8193/{8,193}/3, 1.9/Unchanged pass/4096/{4,096}/1, 1.25/{Sparse $\{1,4096\}$}/4096/{4,096}/2}{
+  \node[zc/txt] at (9.8,\y) {\name};
+  \pgfmathsetmacro{\xo}{\lx{\old}}
+  \pgfmathsetmacro{\xn}{\lx{\new}}
+  \draw[draw=black!55, line width=1pt] (\xn,\y) -- (\xo,\y);
+  \node[zc/open] at (\xo,\y) {};
+  \node[zc/solid] at (\xn,\y) {};
+  % Scoped values sit in one column left of the 1 guide. Opaque masks keep guides off every digit.
+  \node[anchor=west, fill=white, inner sep=1.2pt] at (\xo+.20,\y) {\oldlab};
+  \node[anchor=east, fill=white, inner sep=1.2pt] at (12.71,\y) {\new};
+}
+\end{tikzpicture}
+\end{equation*}}

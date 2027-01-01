@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+# Continue preserve.yaml on the same fixture. See two-routes.md before running.
+source: { type: postgres, url_env: SOURCE_URL }
+hub: { state_dir: .local/preserve }
+tables:
+  - name: public.orders
+    key: id
+    columns: { status: text, amount: int, day: date }
+    routes:
+      - id: copy
+        sink: postgres
+        url_env: PG_TARGET_URL
+        target: replica.orders
+        deletes: preserve
+      - id: report
+        sink: postgres
+        url_env: PG_TARGET_URL
+        target: replica.reporting
+        deletes: mirror
+        removal_limit: 2

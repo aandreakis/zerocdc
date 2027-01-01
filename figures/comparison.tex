@@ -1,0 +1,45 @@
+\documentclass[10pt]{article}
+\usepackage[paperwidth=19cm,paperheight=12cm,margin=8mm]{geometry}
+\usepackage{amsmath,amssymb,tikz,lmodern}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,patterns,decorations.pathreplacing}
+\input{paper/figures/style}
+\pagestyle{empty}
+\newcounter{pair}
+\newcommand{\panel}[5]{%
+  \noindent{\sffamily\small
+  \textbf{\arabic{pair}#2}\quad\textcolor{black!65}{#1 paper}\hfill
+  \if#2#3\textbf{Selected for this version}\else\textcolor{black!65}{Alternative}\fi}\par
+  \vspace{1mm}{\color{black!40}\hrule}\vspace{2mm}
+  \noindent\sffamily\large\textbf{#4}\par
+  \vfill\normalsize\input{#5}\vfill\newpage}
+\newcommand{\pair}[6]{%
+  \stepcounter{pair}%
+  \panel{#1}{A}{#2}{#3}{#4}%
+  \panel{#1}{B}{#2}{#5}{#6}}
+\begin{document}
+\pair{Systems}{A}
+  {Routes and the reader}{paper/figures/routes}
+  {Route queues}{paper/figures/alternatives/queues}
+\pair{Systems}{A}
+  {A silent edit and a repair}{paper/figures/silent}
+  {Staleness interval}{paper/figures/alternatives/interval}
+\pair{Systems}{A}
+  {A stalled fifth reader}{paper/figures/stall}
+  {Calls and publications}{paper/figures/alternatives/stall}
+\input{paper/figures/writer-data}
+\pair{Systems}{B}
+  {Two clocks for a foreground update}{paper/figures/writer}
+  {Separate runs on logarithmic axes}{paper/figures/alternatives/writer}
+\pair{Systems}{B}
+  {Order placement and the Hub}{paper/figures/topology}
+  {Local and remote records}{paper/figures/alternatives/topology}
+\pair{Systems}{A}
+  {A new reporting table}{paper/figures/join}
+  {An initial copy across two passes}{paper/figures/alternatives/join}
+\pair{Systems}{B}
+  {A successor outlives a receipt}{paper/figures/successor}
+  {What each reader can see}{paper/figures/alternatives/successor}
+\pair{Systems}{A}
+  {Keeping the comparison valid}{paper/figures/fork}
+  {Two outcomes of a targeted repair}{paper/figures/alternatives/fork}
+\end{document}

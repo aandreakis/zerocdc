@@ -1,0 +1,36 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[x=.107cm,y=2.18cm,font=\sffamily\footnotesize,
+  ink/.style={draw=black,line width=.61pt,line join=round},
+  alone/.style={draw=black!61,line width=.76pt,dash pattern=on 1.5pt off 1pt,line join=round},
+  guide/.style={black!19,line width=.35pt},
+  label/.style={anchor=west,inner sep=0pt,font=\sffamily\bfseries\footnotesize}]
+\foreach \y/\heading/\middle/\top in {1.45/{From scheduled arrival (s)}/1/2,
+                                      0/{From client start (ms)}/20/40} {
+  \begin{scope}[shift={(0,\y)}]
+  \node[label] at (0,1.17) {\heading};
+  \foreach \v/\text in {0/0,.5/\middle,1/\top} {
+    \draw[guide] (0,\v) -- (120,\v);
+    \node[anchor=east] at (0,\v) {\text};
+  }
+  \foreach \sec in {0,20,...,120} {
+    \draw[guide] (\sec,0) -- (\sec,1);
+  }
+  \end{scope}
+}
+\draw[ink] (66,2.62) -- (72,2.62);
+\node[anchor=west] at (72,2.62) {During scan};
+\draw[alone] (93,2.62) -- (99,2.62);
+\node[anchor=west] at (99,2.62) {Writer alone};
+\begin{scope}[shift={(0,1.45)}]
+  \draw[ink] plot coordinates {\ScanResponsePath};
+  \draw[alone] plot coordinates {\WriterResponsePath};
+\end{scope}
+\draw[ink] plot coordinates {\ScanServicePath};
+\draw[alone] plot coordinates {\WriterServicePath};
+\foreach \sec in {0,20,...,120} {
+  \node[anchor=north] at (\sec,-.015) {\sec};
+}
+\node at (60,-.34) {Seconds from first scheduled arrival};
+\end{tikzpicture}
+\end{equation*}}

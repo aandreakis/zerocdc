@@ -1,0 +1,49 @@
+[package]
+name = "zerocdc"
+description = "Read-only source observation and current-state repair"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "zerocdc"
+path = "src/main.rs"
+
+[features]
+default = ["extra-sources"]
+extra-sources = []
+adapter-drills = []
+bench-clocks = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng = "0.10"
+tokio.workspace = true
+chrono.workspace = true
+tokio-postgres.workspace = true
+mysql_async.workspace = true
+reqwest.workspace = true
+clap.workspace = true
+base64.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+tokio-rustls.workspace = true
+webpki-roots.workspace = true
+uuid.workspace = true
+async-trait = "0.1"
+thiserror = "2"
+url = "2"
+sha2 = "0.10"
+hex = "0.4"
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[dev-dependencies]
+tempfile.workspace = true

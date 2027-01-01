@@ -1,0 +1,7 @@
+# Exclude generated local outputs from ripgrep.
+.tools/
+dist/
+bundle_extras/
+.local/
+target/
+.lake/

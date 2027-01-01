@@ -1,0 +1,25 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas]
+\node[zc/txt] at (0,2.9) {Primary};
+\node[zc/txt] at (0,1.82) {Remembered};
+\node[zc/txt, zc/head] at (0,.48) {Admit};
+\node[zc/key] (k3) at (3,2.9) {3};
+\node[zc/key] (k7) at (4.62,1.82) {7};
+\node[zc/key] (k9) at (6.23,2.9) {9};
+\draw[zc/arrow] (k3) -- (3,.78);
+\draw[zc/arrow] (k7) -- (4.62,.78);
+\draw[zc/arrow, densely dashed, black!70] (k9) -- (6.23,.78);
+\foreach \x/\k in {3/3,4.62/7}
+ \node[zc/key, fill=black!80, text=white] at (\x,.48) {\textbf{\k}};
+\node[zc/key, dashed] at (6.23,.48) {9};
+\node at (4.62,2.92) {lookup};
+\draw[densely dotted, ->] (k7.north) -- (4.62,2.7);
+% The resume point sits between the last admitted key and the displaced one.
+\draw[draw=black!88, line width=1pt] (5.42,.06) -- (5.42,1.62);
+\node[zc/note, anchor=north west] at (5.36,.02) {resume above 7};
+\node[zc/note, anchor=west, align=left] at (6.34,1.6) {next\\page};
+\draw[decorate, decoration={brace, mirror, amplitude=3.5pt}, draw=black!70] (2.62,.1) -- (5.0,.1)
+  node[midway, below=4pt] {\(L = 2\)};
+\end{tikzpicture}
+\end{equation*}}

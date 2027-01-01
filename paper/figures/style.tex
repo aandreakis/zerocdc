@@ -1,0 +1,45 @@
+% Shared TikZ vocabulary for every systems-paper figure.
+% Loaded once from paper/main.tex and from figures/comparison.tex.
+% The guard keeps a second \input harmless.
+\ifdefined\zcfigurestyle\else
+\def\zcfigurestyle{}
+\tikzset{
+  % Canvas: 9 pt sans text, one arrow tip, black-only grayscale.
+  zc/canvas/.style={x=1cm, y=1cm,
+    every node/.style={font=\sffamily\fontsize{9}{10.8}\selectfont, text=black!88},
+    >={Stealth[length=4.2pt,width=3.2pt]}},
+  zc/note/.style={font=\sffamily\fontsize{8}{9.6}\selectfont, text=black!62},
+  zc/head/.style={font=\sffamily\bfseries\fontsize{9}{10.8}\selectfont},
+  zc/caps/.style={font=\sffamily\bfseries\fontsize{9}{10.8}\selectfont},
+  zc/lit/.style={font=\ttfamily\fontsize{9}{10.8}\selectfont},
+  zc/txt/.style={anchor=west, inner sep=0pt},
+  zc/mask/.style={fill=white, inner sep=1.5pt},
+  % Containers and boxes.
+  zc/panel/.style={draw=black!26, line width=.6pt, fill=black!4, rounded corners=2pt},
+  zc/box/.style={draw=black!88, line width=.65pt, fill=white, rounded corners=1.5pt,
+    align=center, inner xsep=4pt, inner ysep=3pt},
+  zc/soft/.style={zc/box, draw=black!55, fill=black!4},
+  zc/hero/.style={zc/box, draw=black!75, fill=black!75, text=white},
+  zc/ghost/.style={zc/box, draw=black!50, densely dashed, text=black!75},
+  zc/cell/.style={draw=black!88, line width=.5pt, fill=black!11, minimum height=.38cm,
+    inner xsep=3pt, inner ysep=0pt, zc/lit},
+  zc/key/.style={draw=black!55, line width=.5pt, fill=white, minimum width=.75cm,
+    minimum height=.56cm, inner sep=0pt},
+  % Lines.
+  zc/flow/.style={->, draw=black!88, line width=.8pt},
+  zc/arrow/.style={->, draw=black!88, line width=.6pt},
+  zc/check/.style={->, draw=black!88, line width=.6pt, densely dashed},
+  zc/hint/.style={->, draw=black!50, line width=.6pt, densely dashed},
+  zc/guide/.style={draw=black!28, line width=.45pt},
+  zc/divider/.style={draw=black!35, line width=.45pt},
+  zc/rule/.style={draw=black!63, line width=.55pt},
+  % Marks.
+  zc/open/.style={circle, draw=black!88, fill=white, line width=.6pt, minimum size=5pt, inner sep=0pt},
+  zc/solid/.style={circle, draw=black!88, fill=black!83, line width=.6pt, minimum size=5pt, inner sep=0pt},
+  % Page squares for the stalled-reader figure.
+  zc/page/.style={rounded corners=1pt, draw=black!65, line width=.45pt},
+  zc/page full/.style={zc/page, fill=black!74},
+  zc/page idle/.style={zc/page, fill=black!13},
+  zc/page kept/.style={zc/page, fill=white, densely dashed},
+  zc/page spilled/.style={zc/page, pattern=north east lines, pattern color=black!60}}
+\fi

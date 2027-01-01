@@ -1,0 +1,51 @@
+services:
+  pg:
+    image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    ports: ["127.0.0.1::5432"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo -h 127.0.0.1"]
+      interval: 2s
+      retries: 45
+  mysql:
+    profiles: ["full"]
+    image: mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    environment:
+      MYSQL_ROOT_PASSWORD: demo
+      MYSQL_DATABASE: demo
+    ports: ["127.0.0.1::3306"]
+    mem_limit: 1500m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pdemo"]
+      interval: 3s
+      retries: 45
+  search:
+    profiles: ["full"]
+    image: opensearchproject/opensearch@sha256:7f6fa1efee8f39e94ca30a0a31f95d866c8a99f25a86e6cf6691142d1eab4f9e
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
+    mem_limit: 2g
+    ports: ["127.0.0.1::9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health"]
+      interval: 4s
+      retries: 60
+  warehouse:
+    profiles: ["full"]
+    image: clickhouse/clickhouse-server@sha256:1ffa82edee000a42c09313bd9f1293d94c570aee74babc1b3ca9983a35fa597b
+    environment:
+      CLICKHOUSE_USER: demo
+      CLICKHOUSE_PASSWORD: demo
+      CLICKHOUSE_DB: demo
+    ports: ["127.0.0.1::8123"]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user demo --password demo --query 'SELECT 1'"]
+      interval: 3s
+      retries: 45

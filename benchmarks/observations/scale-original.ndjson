@@ -1,0 +1,4 @@
+{"bytes_per_second": 32000000, "n": 250000, "page": 128, "phase": "setup", "server_version": "17.12 (Debian 17.12-1.pgdg13+1)", "source_relation_bytes": 5545877504, "width": 20000}
+{"elapsed_ms": 627355, "mismatches": 0, "phase": "bootstrap", "projected_bytes": 15025172547, "published_items_total": 514080, "sampled_store_bytes": 21545552, "source_calls": 5865, "sqlite_bytes": 21504000, "target_rows": 250000}
+{"elapsed_ms": 207782, "mismatches": 1, "phase": "two_changes_and_one_silent_edit", "projected_bytes": 5008390849, "published_items_total": 514082, "sampled_store_bytes": 21512720, "source_calls": 1955, "sqlite_bytes": 21504000, "target_rows": 250000}
+{"elapsed_ms": 209356, "mismatches": 0, "phase": "follow_with_point_repair", "projected_bytes": 5008410879, "published_items_total": 514083, "sampled_store_bytes": 21512720, "source_calls": 1956, "sqlite_bytes": 21504000, "target_rows": 250000}

@@ -1,0 +1,113 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas]
+% Values: benchmarks/observations/v2-bench.ndjson (17-column public.orders_bench).
+% Panel (a): unchanged Follow pass, 3 routes, 3 projections, log-log axes.
+% x: rows in thousands, 1k at 1.2, 2.85 cm per decade. y: 10 ms at 0.7, 1.1 cm per decade.
+% pgfmath stops at 16383, so rows enter in thousands and writes enter as log10 exponents.
+\def\ax#1{1.2+log10(#1)*2.85}
+\def\ay#1{.7+(log10(#1)-1)*1.1}
+\tikzset{zc/ref/.style={densely dashed, draw=black!55, line width=.6pt},
+  zc/group/.style={zc/txt, font=\sffamily\bfseries\fontsize{8}{9.6}\selectfont, text=black!75},
+  % Panel (b) marks: three shapes so calculated counts never read as measurements.
+  zc/calc/.style={rectangle, draw=black!88, fill=white, line width=.6pt, minimum size=4.6pt, inner sep=0pt},
+  zc/cmp/.style={regular polygon, regular polygon sides=3, draw=black!88, fill=black!28,
+    line width=.6pt, minimum size=7pt, inner sep=0pt},
+  zc/calcbar/.style={densely dashed, draw=black!55, line width=1pt},
+  zc/measbar/.style={draw=black!55, line width=1pt},
+  zc/leg/.style={zc/note, zc/txt, text height=1.5ex, text depth=.4ex}}
+\node[zc/txt, zc/head] at (0,5.0) {(a) Unchanged Follow pass, 3 routes};
+\node[zc/solid] at (.1,4.55) {};
+\node[zc/note, zc/txt] at (.25,4.55) {measured median of 3};
+\draw[zc/ref] (3.35,4.55) -- (3.95,4.55);
+\node[zc/note, zc/txt] at (4.1,4.55) {linear from 1k rows};
+% Decade guides.
+\foreach \j/\lab in {0/10,1/10\textsuperscript{2},2/10\textsuperscript{3},3/10\textsuperscript{4}}{
+  \draw[zc/guide] (1.0,{.7+\j*1.1}) -- (7.15,{.7+\j*1.1});
+  \draw[zc/rule] (1.0,{.7+\j*1.1}) -- (.93,{.7+\j*1.1});
+  \node[zc/note, anchor=east] at (.88,{.7+\j*1.1}) {\lab};
+}
+\foreach \r/\lab in {1/1k,10/10k,40/40k,100/100k}{
+  \pgfmathsetmacro{\xr}{\ax{\r}}
+  \draw[zc/rule] (\xr,.55) -- (\xr,.48);
+  \node[zc/note, anchor=north] at (\xr,.43) {\lab};
+}
+\foreach \r in {1,10,100}{
+  \pgfmathsetmacro{\xr}{\ax{\r}}
+  \draw[zc/guide] (\xr,.55) -- (\xr,4.0);
+}
+\draw[zc/rule] (1.0,.55) -- (7.15,.55);
+\draw[zc/rule] (1.0,.55) -- (1.0,4.0);
+\node[zc/note] at (4.05,-.2) {source rows per route, log scale};
+\node[zc/note, rotate=90] at (.1,2.35) {median pass, ms, log scale};
+% Linear reference anchored at 1k: 24.9 ms to 2,495 ms at 100k.
+\draw[zc/ref] ({\ax{1}},{\ay{24.945875}}) -- ({\ax{100}},{\ay{2494.5875}});
+% Measured medians: 24.9, 246.2, 956.5 and 2,421.6 ms.
+\draw[draw=black!88, line width=.8pt]
+  ({\ax{1}},{\ay{24.945875}}) -- ({\ax{10}},{\ay{246.234}})
+  -- ({\ax{40}},{\ay{956.453792}}) -- ({\ax{100}},{\ay{2421.61025}});
+\foreach \r/\ms in {1/24.945875,10/246.234,40/956.453792,100/2421.61025}{
+  \node[zc/solid] at ({\ax{\r}},{\ay{\ms}}) {};
+}
+\node[anchor=north west, zc/mask] at ({\ax{1}+.08},{\ay{24.945875}-.06}) {24.9};
+\node[anchor=north west, inner sep=1.2pt] at ({\ax{10}+.1},{\ay{246.234}-.04}) {246.2};
+\node[anchor=north west, zc/mask] at ({\ax{40}+.08},{\ay{956.453792}-.1}) {956.5};
+\node[anchor=west, zc/mask] at ({\ax{100}+.12},{\ay{2421.61025}-.08}) {2,421.6};
+\node[zc/note, anchor=south east, zc/mask] at ({\ax{100}-.06},{\ay{2494.5875}+.14}) {linear 2,495};
+\node[zc/txt, zc/caps, zc/mask] at (1.25,3.72) {97.1x time for 100x rows};
+\node[zc/note, zc/txt, zc/mask] at (1.25,3.32) {primary-key range seek per page};
+% Panel (b): sink writes, log scale. Zero sits in its own column left of the axis break.
+% Open squares on dashed bars are calculated counts (rows times 1, updates times 1), not runs.
+% Gray triangles are the measured comparator. Solid circles are measured ZeroCDC.
+\draw[zc/divider] (8.4,-.35) -- (8.4,5.15);
+\def\lx#1{11.95+#1*.72}
+\node[zc/txt, zc/head] at (8.65,5.0) {(b) Sink writes, log scale};
+\node[zc/calc] at (8.75,4.55) {};
+\node[zc/leg] at (8.9,4.55) {calculated count};
+\node[zc/leg] at (11.25,4.55) {measured:};
+\node[zc/cmp] at (12.75,4.565) {};
+\node[zc/leg] at (12.95,4.55) {comparator};
+\node[zc/solid] at (14.6,4.55) {};
+\node[zc/leg] at (14.75,4.55) {ZeroCDC};
+\foreach \j/\lab in {0/1,1/10,2/10\textsuperscript{2},3/10\textsuperscript{3},4/10\textsuperscript{4},5/10\textsuperscript{5}}{
+  \draw[zc/guide] ({11.95+\j*.72},2.2) -- ({11.95+\j*.72},3.92);
+  \draw[zc/guide] ({11.95+\j*.72},.55) -- ({11.95+\j*.72},1.74);
+  \draw[zc/rule] ({11.95+\j*.72},.55) -- ({11.95+\j*.72},.48);
+  \node[zc/note, anchor=north] at ({11.95+\j*.72},.43) {\lab};
+}
+\draw[zc/guide] (11.5,2.2) -- (11.5,3.92);
+\draw[zc/guide] (11.5,.55) -- (11.5,1.74);
+\draw[zc/rule] (11.35,.55) -- (11.65,.55);
+\draw[zc/rule] (11.5,.55) -- (11.5,.48);
+\node[zc/note, anchor=north] at (11.5,.43) {0};
+\draw[zc/rule] (11.8,.55) -- (15.55,.55);
+\draw[zc/rule] (11.66,.47) -- (11.74,.63);
+\draw[zc/rule] (11.74,.47) -- (11.82,.63);
+\node[zc/note] at (13.5,-.2) {sink writes, log scale, zero set apart};
+% Group 1: 100k rows, 100 corrupted plus 20 orphan rows on Sink 1.
+\node[zc/group] at (8.65,4.12) {100k rows, 0.12\% drift on Sink 1};
+\foreach \y/\name/\w/\lab/\rem/\mark/\bar in {3.7/Blind full reload/5/{100,000}//calc/calcbar, 3.28/Refresh/2.0792/120/{833x fewer, all repaired}/solid/measbar}{
+  \node[zc/txt] at (8.65,\y) {\name};
+  \pgfmathsetmacro{\xw}{\lx{\w}}
+  \draw[zc/\bar] (11.95,\y) -- (\xw,\y);
+  \node[zc/\mark] at (\xw,\y) {};
+  \node[anchor=west, fill=white, inner sep=1.2pt] (v) at (\xw+.12,\y) {\lab};
+  \node[zc/note, anchor=west, fill=white, inner sep=1.2pt] at (v.east) {\rem};
+}
+\foreach \y/\name/\rem/\mark/\dy in {2.86/Snapshot diff/{120 left unrepaired}/cmp/.02, 2.44/Audit/{120 of 120 detected}/solid/0}{
+  \node[zc/txt] at (8.65,\y) {\name};
+  \node[zc/\mark] at (11.5,\y+\dy) {};
+  \node[zc/note, anchor=west, fill=white, inner sep=1.2pt] at (11.75,\y) {\rem};
+}
+% Group 2: ClickHouse paused while 2,500 updates hit 50 keys.
+\node[zc/group] at (8.65,1.98) {ClickHouse paused, 2,500 updates on 50 keys};
+\foreach \y/\name/\w/\lab/\rem/\mark/\bar in {1.56/Raw update replay/3.3979/{2,500}//calc/calcbar, 1.14/Collapsed catch-up/2/100/{logical acks (25x)}/solid/measbar}{
+  \node[zc/txt] at (8.65,\y) {\name};
+  \pgfmathsetmacro{\xw}{\lx{\w}}
+  \draw[zc/\bar] (11.95,\y) -- (\xw,\y);
+  \node[zc/\mark] at (\xw,\y) {};
+  \node[anchor=west, fill=white, inner sep=1.2pt] (v) at (\xw+.12,\y) {\lab};
+  \node[zc/note, anchor=west, fill=white, inner sep=1.2pt] at (v.east) {\rem};
+}
+\end{tikzpicture}
+\end{equation*}}

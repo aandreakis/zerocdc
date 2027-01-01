@@ -1,0 +1,7 @@
+{"dirty": false, "page_rows": 256, "phase": "setup", "revisit_cap": 256, "revision": "c328f70bddbabfd56da5ba889ac58d36719d5947", "rows": 4096}
+{"forced_endpoints":0,"forced_pages":0,"forced_read_calls":1,"meter_calls":18,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":1,"published":2,"read_calls":17,"stage":"overlap_1"}
+{"active_during_injections":3,"forced_endpoints":0,"forced_pages":0,"forced_read_calls":1,"meter_calls":18,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":1,"published":4,"read_calls":17,"stage":"overlap_3"}
+{"forced_endpoints":0,"forced_pages":0,"forced_read_calls":1,"meter_calls":18,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":1,"published":2,"read_calls":17,"stage":"sparse_keys"}
+{"forced_endpoints":0,"forced_pages":0,"forced_read_calls":1,"meter_calls":18,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":1,"published":255,"read_calls":17,"stage":"cap_below"}
+{"forced_endpoints":0,"forced_pages":0,"forced_read_calls":1,"meter_calls":18,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":1,"published":256,"read_calls":17,"stage":"cap_at"}
+{"forced_endpoints":1,"forced_pages":16,"forced_read_calls":17,"meter_calls":34,"ordinary_endpoints":1,"ordinary_pages":16,"point_lookup_calls":0,"published":4096,"read_calls":17,"stage":"cap_above"}

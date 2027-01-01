@@ -1,0 +1,165 @@
+\section{Storage engine adapters}\label{sec:adapters}
+
+Sources and sinks differ in primary-key ordering, partial updates,
+query visibility and deletion history. A relational destination
+may hold local columns that replicated updates must preserve,
+OpenSearch separates write acknowledgment from search refresh and
+ClickHouse stores immutable row versions beneath a deduplicating
+view. ZeroCDC isolates these differences in source and sink
+adapters that uphold the hub's ordering, fingerprinting and
+verification contracts.
+
+\subsection{Relational sources and row comparison}
+
+Merging paged source reads with SQLite's remembered keys requires
+identical primary-key ordering in both stores, since any mismatch
+makes a shared cursor refer to different key ranges. The reference
+implementation supports signed 64-bit integers, UUIDs and
+byte-ordered UTF-8 text keys, checking text collations at startup
+because locale rules or trailing-space padding can invert byte
+order or collapse distinct byte strings into one key.
+
+Because different engines format dates, decimals and JSON
+differently, the hub converts copied columns into a canonical
+representation before hashing so equal logical values produce
+identical fingerprints while a missing row stays distinct from a
+row containing nulls. ZeroCDC supports eight canonical types:
+64-bit integers, UTF-8 text, booleans, dates, UTC microsecond
+timestamps, lowercase UUIDs, exact decimals and canonical JSON
+preserving numeric precision and sorted object keys. Values
+outside a sink's domain are isolated per key without stopping the
+scan.
+
+On PostgreSQL, the source adapter supports partitioned tables and
+omits physical column positions from the route signature so adding
+an unmapped column on the primary does not interrupt active
+routes. On managed cloud services (such as RDS, Aurora, Cloud SQL
+and Supabase) where system control identifiers are restricted,
+target non-overlap checks fall back to normalized endpoint and
+relation identity. On MySQL, the adapter sets a UTC session time
+zone, checks InnoDB base-table identity and requires byte-ordered
+non-padding collations. Both SQL adapters connect to a primary by
+default and permit read replicas only when explicitly configured,
+since replica lag can make hint readbacks and absence lookups
+observe stale state. Steady-state reads run in repeatable-read
+transactions under client timeouts (plus local statement and lock
+timeouts on PostgreSQL) so queries do not stall behind blocked
+DDL. Off loopback, connections require TLS by
+default and allow plaintext only when explicitly configured for
+private networks.
+
+\subsection{PostgreSQL destinations}
+
+A destination PostgreSQL table may hold locally maintained
+columns, such as an internal annotation, alongside replicated
+columns. To leave local data intact on update, the PostgreSQL sink
+adapter names mapped columns explicitly in its batched upserts,
+requiring a database default (or an identity or generated
+definition) on any unmapped non-null column for initial inserts because the adapter never invents unmapped values.
+Foreign keys, check constraints, secondary indexes and triggers
+are permitted, with failures reported on the offending batch. When
+post-write verification is active (during \emph{Refresh},
+recovery, uncertain retries and strict readback), the adapter
+opens a fresh read-committed transaction after the write lands.
+Readback then sees the state visible to other readers, including
+changes from destination triggers or concurrent writers.
+
+\subsection{When an OpenSearch update becomes visible}
+
+OpenSearch buffers writes in memory until the next segment refresh
+exposes them to search queries. A bulk update can therefore
+acknowledge before search sees the new document, even though a
+realtime lookup by identifier already returns it. Ongoing replication proceeds after bulk acknowledgment to
+avoid forcing segment refreshes on every batch, whereas verified
+\emph{Refresh}, recovery and strict-readback deployments wait for
+index refresh before reading documents back. Mirror scans and
+audits likewise refresh the index before listing keys so recent
+writes are not missed. Because refreshing requires the
+corresponding OpenSearch privileges and exposes unrelated buffered
+updates, a read-only mirror audit leaves logical documents
+unchanged while still refreshing pending index segments.
+
+Each OpenSearch route stores the primary key both as the document
+identifier for point writes and lookups and as a sortable field
+for ordered key enumeration, checking at startup that the target
+names a concrete index rather than a write alias that could span
+multiple indices. Mirror routes replace full documents in bulk.
+Preserving routes send partial updates with explicit JSON nulls so
+unmapped fields survive, then check field presence separately from
+nulls on readback. Rate-limit and temporary shard
+errors retry with backoff, version conflicts on preserving routes
+and readback mismatches schedule another visit for the key and
+structural mapping errors hold the route.
+
+\subsection{ClickHouse versioned views}\label{sec:click}
+
+Because synchronous row-level mutations are costly in
+column-oriented MergeTree storage, the ClickHouse adapter appends
+immutable rows to MergeTree or \id{ReplacingMergeTree} tables
+ordered by primary key and a positive 64-bit
+version~\cite{clickhouse2024}, listing destination columns
+explicitly on insert. Each appended row records the copied
+columns, the version and a deletion flag, while startup checks the
+catalog and runs a zero-row query against the configured view.
+
+Because background merges run asynchronously, multiple versions of
+an order can coexist at query time. If version~1 holds the live
+row and version~2 records its deletion, filtering out deleted rows
+before choosing the latest version returns version~1 and
+resurrects the order. The current-state view therefore selects the
+entire row at the highest version, including its deletion flag,
+via tuple-wide \id{argMax} and discards the result afterward only
+if that winning row is a deletion. Selecting each column
+independently at its own maximum version could combine fields
+across rows sharing a version, so the view pairs tuple-wide
+\id{argMax} with a uniqueness check that rejects conflicting rows
+at equal versions.
+
+At startup the adapter reads the highest stored version across
+live and deleted rows so new writes start strictly above existing
+history. If an external writer inserts a higher version on a
+preserving route, readback retires clean rows in the batch,
+advances the version counter past the external version and marks
+conflicting keys dirty for another visit (holding the route if
+conflicts repeat across consecutive batches). On mirror routes
+where the hub is expected to be the sole writer, unexpected higher
+versions, conflicting equal-version rows, broken view queries and
+version exhaustion hold the route immediately. Retaining versioned
+tombstones resembles state-based CRDT
+semilattices~\cite{crdt2011}, except one hub assigns versions and
+physical compaction relies on ClickHouse background merges and
+retention rules.
+
+\subsection{Key-value and HTTP sources}
+
+Beyond SQL databases, any source store can participate if it
+supplies complete primary-key-ordered listings and point lookups.
+Key-value stores whose cursor iteration is unordered (such as
+\id{SCAN} in Redis) cannot support paged absence inference
+directly and require an ordered key index or gateway wrapper that
+supplies those operations. Our reference key-value adapter uses
+the \id{etcd} v3 HTTP/JSON gateway over a configured key prefix,
+encoding signed 64-bit integer keys as sign-shifted fixed-width
+hexadecimal strings (alongside UUID and text suffixes) so
+lexicographic byte order matches primary-key order. It requests
+linearizable reads, checks that the cluster identifier is
+unchanged and batches point lookups at a pinned revision. It
+retries on compaction or transient errors and holds the route on
+cluster replacement or malformed keys.
+
+The HTTP/JSON source adapter queries key-ordered endpoints under a
+32~MiB response cap and checks a source-lineage field and an
+explicit boolean completeness flag in every JSON page and lookup
+reply. Unlike RFC~8785~\cite{rfc8785}, which assumes IEEE~754
+double-precision numbers, the adapter preserves exact JSON numeric
+tokens without floating-point conversion so 64-bit integers and
+exact decimals never lose precision. Transient HTTP~408,
+429~\cite{rfc6585} and 5xx responses retry, with HTTP~429 honoring
+\id{Retry-After} delays~\cite{rfc9110} up to 60~s. When an
+endpoint reports non-atomic point lookups, mirror routes disallow
+empty-table deletion overrides and require two consecutive
+negative passes before deleting (Section~\ref{sec:delete}).
+Because a read-only client cannot audit server-side filtering, the
+completeness flag remains a server trust assumption: an omitted
+live row in a response marked complete is indistinguishable from a
+deletion.

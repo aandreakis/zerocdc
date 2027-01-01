@@ -1,0 +1,11 @@
+{"drill":"silent_overwrite","forced_items":1,"states":8,"trace":"silent","unchanged_passes":2}
+{"bootstrap_extra_removed":1,"drill":"pg_primary","late_commit":true,"move_delete_reinsert":"exact"}
+{"delayed_extra":777,"drill":"search_publish","duplicate_create":409,"full_refresh":"exact","managed":"refused","out_of_range":"preserved"}
+{"changed_binding":"held","drill":"pg_primary","empty_source":"held","prior_readers":"intact"}
+{"counter_loss":"held","delete_floor":4,"drill":"pg_apply","late_order":1,"trace":"seed","winner":3}
+{"delete_reinsert":"exact","drill":"mysql_primary","hub_restart":"exact","late_commit":"exact","read_only_signal":"held","restored_role":"still_held","rollback":"invisible"}
+{"delete_version":15,"drill":"warehouse_winner","equal_conflict":"held","equal_retry":"exact","stale_after_merge":"held"}
+{"drill":"store_pressure","failed_page":"rolled_back","max_store_mb":16,"restart":"exact"}
+{"absent_key":"preserved","drill":"scheduled_preserve","timer":"healed"}
+{"drill":"local_recovery","missing_store":"held","owner_conflict":"held","removal_limit":1,"renewal":"exact","request_limit":1,"restart":"held"}
+{"drill":"route_order","imported":"max_minus_one","postgres":"exact","restart":"exact","warehouse":"held"}

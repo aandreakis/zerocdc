@@ -1,0 +1,43 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[font=\sffamily\small,>={Stealth[length=2mm]},node distance=0pt,
+  block/.style={rounded corners=2pt,draw=black!65,fill=white,line width=.45pt},
+  arrow/.style={->,line width=.65pt},note/.style={font=\sffamily\footnotesize,fill=white,inner sep=1.8pt}]
+\draw[block,fill=black!4] (3.88,0) rectangle (9.92,5.87);
+\node[anchor=west,font=\sffamily\bfseries] at (4.08,5.51) {Hub};
+\node[anchor=east] at (9.69,5.51) {one local owner};
+\draw[block] (0,4.65) rectangle (3.04,5.87);
+\node[align=center] at (1.52,5.26) {\textbf{Order service}\\commit payment};
+\draw[arrow] (1.52,4.65) -- node[right]{SQL} (1.52,3.44);
+\draw[block] (0,.91) rectangle (3.04,3.44);
+\node[align=center] at (1.52,2.92) {\textbf{SQL primary}\\existing orders};
+\draw[black!40] (.21,2.36) -- (2.83,2.36);
+\node[align=left,font=\ttfamily\small] at (1.52,1.64) {3\quad shipped\\7\quad paid\\9\quad pending};
+\draw[block] (4.21,3.83) rectangle (9.59,5.09);
+\node[align=center] at (6.9,4.46) {\textbf{Read and compare}\\Follow, Bootstrap or Refresh};
+\draw[arrow,densely dashed] (3.04,5.26) -- (3.55,5.26) |- node[pos=.75,note,above,xshift=-.14cm] {hint} (4.21,4.38);
+\draw[arrow] (3.04,2.97) -- (3.55,2.97) |- (4.21,4.00);
+\node[note] at (3.55,3.64) {rows};
+\draw[arrow] (4.88,3.83) -- (4.88,3.45) -| (4.03,2.19) -- (3.04,2.19);
+\node[note] at (3.54,2.19) {read};
+\draw[block] (4.39,.29) rectangle (9.59,3.01);
+\draw[arrow] (6.91,3.83) -- node[note]{commit together} (6.91,3.01);
+\node[align=center] at (5.67,1.72) {\textbf{SQLite WAL}\\tables\\routes\\baseline\\outbox\\jobs};
+\draw[black!45] (6.9,.51) -- (6.9,2.79);
+\foreach \y/\label/\who/\what in {2.45/Reporting/PostgreSQL/mapped columns,1.65/Search/OpenSearch/whole document,.85/Warehouse/ClickHouse/current view}{
+  \draw[black!35,fill=black!5] (7.11,\y-.295) rectangle (9.34,\y+.295);
+  \node at (8.22,\y) {\label};
+}
+\foreach \i/\who/\what in {0/PostgreSQL/mapped columns,1/OpenSearch/whole document,2/ClickHouse/current view}{
+  \pgfmathsetmacro{\a}{2.45-.80*\i}
+  \pgfmathsetmacro{\b}{5.12-2.03*\i}
+  \pgfmathsetmacro{\c}{10.23+.55*\i}
+  \draw[block] (11.92,\b-.65) rectangle (15.21,\b+.65);
+  \node[align=center] at (13.565,\b) {\textbf{\who}\\\what};
+  \draw[arrow,rounded corners=2pt] (9.34,\a+.09) -- (\c,\a+.09) |- (11.92,\b+.13);
+  \draw[arrow,rounded corners=2pt,black!62] (11.92,\b-.13) -- (\c+.19,\b-.13) |- (9.34,\a-.09);
+}
+\node[align=center,anchor=north,font=\sffamily\footnotesize] at (10.9,5.99) {apply $\rightarrow$\\$\leftarrow$ check};
+\node[anchor=west,font=\sffamily\footnotesize] at (-.03,.43) {No Hub state here};
+\end{tikzpicture}
+\end{equation*}}

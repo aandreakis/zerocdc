@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+source: { type: mysql, url_env: MYSQL_URL }
+hub:
+  state_dir: .local/mysql-orders
+  page_rows: 128
+  read_calls_per_second: 4
+  bytes_per_second: 1000000
+tables:
+  - name: demo.orders
+    key: id
+    columns: { status: text, amount: int, day: date }
+    routes:
+      - id: reporting
+        sink: postgres
+        url_env: PG_TARGET_URL
+        target: replica.reporting
+        deletes: preserve
+      - id: search
+        sink: opensearch
+        url_env: SEARCH_URL
+        target: orders_demo
+        deletes: mirror
+        removal_limit: 100
+      - id: warehouse
+        sink: clickhouse
+        url_env: WAREHOUSE_URL
+        target: demo.orders
+        deletes: mirror
+        removal_limit: 100

@@ -1,0 +1,68 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[x=1cm, y=1cm,
+  every node/.style={font=\sffamily\fontsize{9}{10.8}\selectfont, text=black!88, inner sep=0pt},
+  lit/.style={font=\ttfamily\fontsize{9}{10.8}\selectfont},
+  lbl/.style={anchor=west, align=left},
+  lane/.style={draw=black!88, line width=0.9pt},
+  page/.style={draw=black!88, line width=0.6pt, fill=black!11, rounded corners=1pt, minimum height=0.4cm, inner xsep=3pt, lit},
+  sent/.style={draw=black!88, line width=0.6pt, fill=white, rounded corners=1pt, minimum height=0.36cm, inner xsep=3pt, lit},
+  msg/.style={-{Stealth[length=4.2pt,width=3.2pt]}, draw=black!88, line width=0.7pt},
+  vis/.style={-{Stealth[length=3.8pt,width=3pt]}, draw=black!55, line width=0.6pt},
+  guide/.style={draw=black!45, line width=0.5pt, densely dotted}]
+\path[use as bounding box] (0,0) rectangle (15,7.2);
+\node[lbl] at (0.1,6.7) {\textbf{Writers}\\always live};
+\node[lbl] at (0.1,5.9) {\textbf{Hub}};
+\node[lbl] at (0.1,5.0) {\textbf{Pass 1}\\running Follow};
+\node[lbl] at (0.1,4.1) {\textbf{Pass 2}\\after enrollment};
+\node[lbl] at (0.1,3.15) {\textbf{Search}\\live route};
+\node[lbl] at (0.1,2.25) {\textbf{Reporting}\\new route};
+\node[lbl, text=black!60] at (0.1,1.5) {\textit{visible}};
+\draw[lane] (2.7,6.7) -- (14.85,6.7);
+\node[circle, fill=black!88, minimum size=2.2mm] at (5.6,6.7) {};
+\node[anchor=south] at (5.6,6.84) {commit \texttt{9 paid}};
+\draw[lane] (2.7,5.9) -- (4.9,5.9);
+\draw[lane] (7.5,5.9) -- (14.85,5.9);
+\node[draw=black!50, densely dashed, line width=0.6pt, fill=white, rounded corners=1.5pt, minimum width=2.6cm, minimum height=0.8cm, align=center] at (6.2,5.9) {offline\\enroll Reporting};
+\draw[lane, densely dotted] (2.7,5.0) -- (2.95,5.0);
+\draw[lane] (2.95,5.0) -- (4.45,5.0);
+\draw[lane, draw=black!45, densely dashed] (4.45,5.0) -- (7.65,5.0);
+\draw[lane] (7.65,5.0) -- (8.95,5.0);
+\draw[draw=black!88, line width=1.2pt] (8.95,4.8) -- (8.95,5.2);
+\node[page, minimum width=1.0cm] at (3.7,5.0) {3 7};
+\draw[draw=black!88, line width=1.8pt] (4.45,4.78) -- (4.45,5.22);
+\node[anchor=west, fill=white, inner xsep=2pt, inner ysep=1pt] at (4.55,5.0) {cursor after \texttt{7} kept};
+\node[page, minimum width=0.9cm] (p19) at (8.1,5.0) {9};
+\draw[lane] (9.2,4.1) -- (12.85,4.1);
+\node[circle, draw=black!88, fill=white, line width=0.7pt, minimum size=2.2mm] at (9.2,4.1) {};
+\draw[draw=black!88, line width=1.2pt] (12.85,3.9) -- (12.85,4.3);
+\node[page, minimum width=1.0cm] at (9.95,4.1) {3 7};
+\node[page, minimum width=0.9cm] at (12.1,4.1) {9};
+\draw[lane] (2.7,3.15) -- (14.85,3.15);
+\node[anchor=west, fill=white, inner xsep=2pt, inner ysep=1pt, text=black!60] at (12.35,3.15) {unchanged};
+\draw[lane, draw=black!45, densely dotted] (2.7,2.25) -- (6.2,2.25);
+\draw[lane] (6.2,2.25) -- (14.85,2.25);
+\node[fill=black!88, minimum size=2mm] at (6.2,2.25) {};
+\node[anchor=south] at (6.2,2.42) {enrolled};
+\draw[draw=black!45, line width=0.6pt] (6.2,1.5) -- (14.85,1.5);
+\draw[msg] (7.9,4.8) -- (7.9,3.33);
+\node[sent] at (7.9,3.15) {9};
+\draw[msg] (8.35,4.8) -- (8.35,2.43);
+\node[sent] at (8.35,2.25) {9};
+\node[anchor=west, text=black!60] at (8.45,2.72) {change};
+\draw[msg] (9.95,3.9) -- (9.95,2.43);
+\node[sent] at (9.95,2.25) {3 7};
+\node[anchor=west, text=black!60] at (10.05,2.72) {seed};
+\draw[msg] (12.1,3.9) -- (12.1,2.43);
+\node[sent] at (12.1,2.25) {9};
+\node[anchor=west, text=black!60] at (12.2,2.72) {seed};
+\draw[vis] (8.35,2.07) -- (8.85,1.52);
+\draw[vis] (9.95,2.07) -- (13.05,1.52);
+\draw[vis] (12.1,2.07) -- (13.75,1.52);
+\draw[guide] (12.1,2.07) -- (12.1,1.25);
+\node[anchor=east] at (14.85,1.02) {Pass 2 reads \texttt{9} before \texttt{3} and \texttt{7} are visible};
+\node[anchor=west] at (2.7,0.6) {each page is its own read, never a common snapshot};
+\draw[-{Stealth[length=4.2pt,width=3.2pt]}, draw=black!50, line width=0.6pt] (2.7,0.18) -- (14.0,0.18);
+\node[anchor=west, text=black!60] at (14.12,0.18) {time};
+\end{tikzpicture}
+\end{equation*}}

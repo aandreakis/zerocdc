@@ -1,0 +1,202 @@
+\section{Three-way audit, drift repair and deletion guards}
+\label{sec:repair}
+
+Suppose an order settled at \state{delivered} yesterday so
+PostgreSQL, the fingerprint the hub remembers for OpenSearch and
+the search index itself all agreed. Overnight, an overdue retry
+from a legacy service writes \state{shipped} directly to the
+index. When the hub scans the \id{orders} table the next morning,
+PostgreSQL still returns \state{delivered}, matching the
+remembered fingerprint for OpenSearch, so the hub skips the row.
+Every subsequent scan can finish cleanly without errors while
+customers keep seeing \state{shipped}.
+
+This gap exists because three distinct states govern each key and
+sink: the authoritative row at the primary, the fingerprint the
+hub remembers for that sink and the value the sink returns to
+readers. Ongoing source scans compare only the first two so they
+can skip unchanged rows, leaving any corruption or out-of-band
+edit that originates at the sink invisible until the destination
+itself is queried.
+
+\subsection{Finding and repairing drift}
+
+An operator can inspect downstream agreement without changing data
+by running a read-only \emph{audit} against one or more sinks over
+a key, a key list, a range or the whole table. For the order
+above, where the primary and remembered fingerprint agree on
+\state{delivered} while OpenSearch returns \state{shipped}, the
+audit records one sink value mismatch with zero baseline
+differences and samples the key. Across its scope, an audit counts
+and samples missing rows, wrong values, extra sink rows on mirror
+routes, fingerprint differences against the source and
+uncomparable rows, along with an estimate of how many deletions a
+mirror repair would require. Because it modifies no
+source rows, local hub records or logical sink rows, operators can
+gauge drift and deletion volume before authorizing writes.
+
+Repairing the drift uses an on-demand \emph{Refresh}. For a single
+key on OpenSearch, the hub re-reads the primary, compares the live
+row against the indexed document, queues \state{delivered}, waits
+for search visibility and verifies readback. A whole-table
+\emph{Refresh} runs the same check page by page. If a million-row
+table has only a hundred drifted entries at a sink, the hub
+inspects both sides yet rewrites just those hundred when no other
+updates or conflicts are pending. Sink writes therefore scale with
+drift rather than table size.
+Under active replication, a matching sink value is safe to skip
+only when no older update is waiting or in flight (which could
+land afterward and overwrite the matching row) and no concurrent
+queue change invalidated the comparison. Otherwise the hub queues
+the current source value for verified delivery.
+
+The hub records a repair request in SQLite before acknowledging it
+and accepts only source reads started after that commit so a
+repair never relies on a page captured before the request arrived.
+Repeating a request identifier with matching table, sinks and keys
+attaches to the running job for safe client retries, whereas
+reusing it with different parameters fails. Repairs advance one
+page at a time, pause when a sink queue fills and record which
+pending writes each sink must finish for the job. Newer updates
+can replace a waiting value without clearing the repair's
+verification requirement.
+
+Repairing a list of keys says nothing about unvisited gaps between
+them. The hub therefore records clean whole-table coverage for a
+sink only after a full whole-table \emph{Refresh} finishes with no
+unresolved conflicts, excluded rows or deletions awaiting
+confirmation. Operators facing unmonitored downstream edits can
+also schedule periodic whole-table repairs, though this option
+stays disabled by default because three-way sweeps add recurring
+read load to each sink.
+
+\subsection{Repairing one sink while the source changes}
+\label{sec:force}
+
+Targeted repairs interact subtly with shared scan fingerprints
+when source rows change concurrently. Take an order initially at
+\state{pending} across PostgreSQL, OpenSearch and the relational
+replica, with separate remembered fingerprints per sink. After the
+application updates the order to \state{paid} and before the next
+shared scan reaches it, an operator runs a \emph{Refresh} on
+OpenSearch alone, updating the index to \state{paid} while the
+replica remains at \state{pending}. Sharing one fingerprint across
+sinks and updating it to \state{paid} would cause the next scan to
+skip the replica. Even with per-sink fingerprints, leaving
+OpenSearch's fingerprint clean at \state{pending} fails on a
+reversal: if the payment is reversed back to \state{pending}
+before the next scan, the scan matches \state{pending} against
+OpenSearch's old fingerprint and skips the row, leaving the index
+stuck at \state{paid}.
+
+Whenever a repair reads a source value that differs from the
+repaired sink's remembered fingerprint, the hub therefore marks
+that key dirty for that sink while leaving other sinks'
+fingerprints unchanged. The dirty flag forces the next shared scan
+to recheck the key for that sink regardless of what value the
+primary returns then. The same rule applies even when the sink
+already holds the newer value and the repair skips the write,
+because a later primary reversal back to the pre-repair value
+would still collide with the old fingerprint.
+
+Two boundary cases follow the same logic. A live row first
+encountered during a repair receives a local record immediately so
+the next shared scan still notices if the row disappears
+beforehand. On a preserving route, if a repair sees that a tracked
+source row has disappeared, the hub cancels any waiting update and
+marks the remembered fingerprint dirty. Otherwise, if the sink row
+was also removed out of band and the primary later receives an
+identical insert, the stale clean fingerprint would make the hub
+skip it.
+
+\subsection{Finding keys that disappeared}\label{sec:lost}
+
+A repair visiting only live source rows misses both extra keys
+present only at the sink and vanished keys that the hub remembers
+even though neither database currently holds them. The latter
+occurs when the hub observes a row while a sink is unavailable and
+the application deletes that row before the sink recovers, leaving
+both databases without the key. If recovery finished without
+revisiting that remembered fingerprint, a later identical insert
+at the primary could match the stale fingerprint and be skipped,
+leaving the sink missing the row. Storing a full copy of the
+earlier source row instead of a hash would leave the same bug,
+because comparing the re-inserted row against the stored copy
+would still report no source change even though the sink never
+applied the first insert.
+
+Range repair and recovery therefore merge primary keys with the
+sink's remembered keys (including dirty entries) in bounded pages.
+On mirror routes, they also fold in paged listings of live sink
+keys. The hub seeks directly to the start of the requested range,
+includes the lower endpoint even at the minimum representable
+domain value and on mirror routes checks sink keys above the
+largest live source key when they fall inside the range. A
+read-only audit compares source rows, sink rows and remembered
+fingerprints (plus mirror keys) without changing local state. By
+contrast, repair and recovery revisit outstanding keys before
+clearing stale fingerprints or dirty flags.
+
+\subsection{Finding orphan rows in a sink}
+
+A sink can also hold an orphan row that never existed at the
+primary, such as key~999 left by a side import. Because the hub
+never saw key~999 at the source, no primary scan or remembered-key
+merge can discover it. Mirror scans catch such rows by listing
+keys directly from the sink, yet finding key~999 there only
+triggers verification rather than immediate removal: a concurrent
+insert may have landed behind the primary scan cursor or a
+restricted view may hide a live row~\cite{rfc6578_systems}, so the
+hub runs a fresh primary-key lookup for every unmatched sink key.
+
+If the primary returns the row, the hub updates the sink with its
+current values, whereas any incomplete or failed lookup fails
+closed without authorizing a deletion. Preserving routes skip sink
+key listing so external sink rows stay untouched. During mirror
+Bootstrap and full-table recovery, primary pages merge online with
+sink key pages so each key receives one decision per page.
+
+\subsection{Deletion safeguards}\label{sec:delete}
+
+Deleting without source-log access carries two hazards. First,
+unlike a commit log that orders every delete ahead of a later
+re-insert of the same key, a negative lookup proves only that the
+key was absent when queried, so a concurrent re-insert while the
+delete is in flight can briefly remove the re-created row until a
+later scan or hint restores it. Second, a broken source filter,
+permission drop or wrong endpoint can make many live rows look
+absent at once, turning immediate mirror deletes into widespread
+data loss. ZeroCDC therefore enforces three safeguards on mirror
+routes.
+
+\textbf{Dedicated sinks and deletion limits.} Mirror deletions
+require a dedicated target that overlaps no other configured
+source or sink, paired with at least one deletion cap: a per-pass
+row-count limit, a per-pass percentage limit measured against the
+route's pre-pass remembered key count (so sink-only orphans absent
+from the baseline do not inflate the denominator) or a
+non-renewing cumulative removal allowance (additionally required
+on OpenSearch and ClickHouse mirror routes). Cumulative allowances reserve budget on first
+dispatch, refund it only when a non-uncertain request was never
+sent or rolled back cleanly and never double-charge retries.
+Because limits are checked per outbound batch rather than
+buffering a full pass in memory, any batch that would cross a
+limit holds the route before dispatch while earlier in-budget
+batches may already have applied, as demonstrated in
+Section~\ref{sec:v2http}.
+
+\textbf{An empty source.} A whole-table read returning zero rows
+can indicate accidental truncation, lost permissions or a
+misconfigured endpoint rather than an intended wipe. The hub
+therefore records a persistent empty-source hold before comparing
+rows or dispatching deletes, unless an operator explicitly allows
+empty deletions on an atomic source.
+Clearing that hold requires observing a fresh non-empty primary
+read.
+
+\textbf{Confirming a deletion twice.} On non-atomic sources whose
+point lookups do not share one snapshot, empty-table overrides are
+disallowed. Every mirror removal also requires two consecutive
+negative lookups in distinct passes so a transient inconsistency
+cannot trigger deletion. Any intervening live read immediately clears the earlier
+suspicion.

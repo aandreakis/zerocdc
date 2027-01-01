@@ -1,0 +1,8 @@
+compare Bare 1000/s repetition 1
+compare Snapshot 1000/s repetition 1
+compare Logical 1000/s repetition 1
+compare Zerocdc 1000/s repetition 1
+compare Bare 5000/s repetition 1
+compare Snapshot 5000/s repetition 1
+compare Logical 5000/s repetition 1
+Error: "native subscription did not publish the validation boundary"

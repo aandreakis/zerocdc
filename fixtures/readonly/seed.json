@@ -1,0 +1,458 @@
+[
+  {
+    "baseline": 1,
+    "committed": 0,
+    "crashed": false,
+    "desired": {
+      "report": 0,
+      "search": 0
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 0,
+    "pending": {
+      "report": 0,
+      "search": 0
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 0,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 1,
+    "committed": 0,
+    "crashed": false,
+    "desired": {
+      "report": 0,
+      "search": 0
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 0,
+    "pending": {
+      "report": 0,
+      "search": 0
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": 1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 0,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 1,
+    "committed": 1,
+    "crashed": false,
+    "desired": {
+      "report": 1,
+      "search": 1
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 1,
+    "pending": {
+      "report": 1,
+      "search": 1
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 0,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 1,
+    "committed": 1,
+    "crashed": false,
+    "desired": {
+      "report": 1,
+      "search": 1
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 1,
+    "pending": {
+      "report": 1,
+      "search": 1
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": 0,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 0,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 1,
+    "committed": 1,
+    "crashed": false,
+    "desired": {
+      "report": 1,
+      "search": 1
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 1,
+    "pending": {
+      "report": 1,
+      "search": 1
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": 0,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 1,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 0,
+    "committed": 2,
+    "crashed": false,
+    "desired": {
+      "report": 2,
+      "search": 2
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 2,
+    "pending": {
+      "report": 2,
+      "search": 2
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 1,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 0,
+    "committed": 2,
+    "crashed": false,
+    "desired": {
+      "report": 2,
+      "search": 2
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 2,
+    "pending": {
+      "report": 2,
+      "search": 2
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": 2,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 1,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 2,
+    "committed": 3,
+    "crashed": false,
+    "desired": {
+      "report": 3,
+      "search": 3
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 3,
+    "pending": {
+      "report": 3,
+      "search": 3
+    },
+    "retry": {
+      "report": 0,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 1,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 2,
+    "committed": 3,
+    "crashed": true,
+    "desired": {
+      "report": 3,
+      "search": 3
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 3,
+    "pending": {
+      "report": 3,
+      "search": 3
+    },
+    "retry": {
+      "report": 1,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 0,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 2,
+    "committed": 3,
+    "crashed": true,
+    "desired": {
+      "report": 3,
+      "search": 3
+    },
+    "floor": {
+      "report": 0,
+      "search": 0
+    },
+    "pc": 3,
+    "pending": {
+      "report": 3,
+      "search": 3
+    },
+    "retry": {
+      "report": 1,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 3,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 2,
+    "committed": 3,
+    "crashed": true,
+    "desired": {
+      "report": 3,
+      "search": 3
+    },
+    "floor": {
+      "report": 3,
+      "search": 0
+    },
+    "pc": 3,
+    "pending": {
+      "report": 3,
+      "search": 3
+    },
+    "retry": {
+      "report": 1,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 0,
+      "search": 0
+    },
+    "wire": {
+      "report": 3,
+      "search": 0
+    }
+  },
+  {
+    "baseline": 2,
+    "committed": 3,
+    "crashed": true,
+    "desired": {
+      "report": 3,
+      "search": 3
+    },
+    "floor": {
+      "report": 3,
+      "search": 0
+    },
+    "pc": 3,
+    "pending": {
+      "report": 3,
+      "search": 3
+    },
+    "retry": {
+      "report": 1,
+      "search": 0
+    },
+    "revisit": false,
+    "snapshot": -1,
+    "tape": [
+      1,
+      0,
+      2
+    ],
+    "targeted": false,
+    "visible": {
+      "report": 3,
+      "search": 0
+    },
+    "wire": {
+      "report": 3,
+      "search": 0
+    }
+  }
+]

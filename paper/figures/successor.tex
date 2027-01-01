@@ -1,0 +1,32 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[font=\sffamily\small,>=Stealth,cell/.style={draw=black!60,
+  fill=black!4,rounded corners=1pt,align=center,minimum height=.82cm},
+  send/.style={cell,fill=black!80,text=white},line/.style={->,line width=.6pt}]
+\foreach \y/\lane in {4.35/Primary,3.16/Reporting,1.91/Search queue,.45/Search reader}
+ \node[anchor=west,font=\sffamily\bfseries\small] at (0,\y){\lane};
+\foreach \x/\status in {3.32/paid,7.91/shipped}{
+ \node[cell,minimum width=1.86cm] at (\x,4.35){\status};
+ \draw[line] (\x,3.94)--(\x,3.56);
+ \node[cell,minimum width=1.86cm,fill=white] at (\x,3.16){\status};
+}
+\draw[line] (4.25,4.35)--(6.98,4.35);
+\draw[line] (4.25,3.16)--(6.98,3.16);
+\node[anchor=west] at (9.1,3.16){reporting can publish first};
+\node[cell,minimum width=1.82cm] (w) at (3.33,1.91){wait\\paid};
+\node[send,minimum width=1.92cm] (s) at (5.9,1.91){slot 11\\paid};
+\node[cell,minimum width=1.94cm] (n) at (8.37,1.91){slot 12\\shipped};
+\node[align=center,anchor=south,font=\sffamily\footnotesize] at (5.9,2.37) {persist attempt};
+\draw[line] (w)--(s);
+\draw[line] (s.south) --(5.9,.45) -- node[above]{apply, publish} (9.6,.45);
+\node[cell,minimum width=1.46cm,fill=white] (v) at (10.35,.45){paid};
+\draw[line] (v.north) -- node[right,font=\sffamily\footnotesize]{check} (10.35,1.91) --(12.68,1.91);
+\node[anchor=south,font=\sffamily\footnotesize] at (11.45,1.99){retire 11 only};
+\node[send,minimum width=1.96cm] at (13.69,1.91){slot 12\\shipped};
+\draw[line] (13.69,1.5)--(13.69,.86);
+\node[cell,minimum width=1.96cm,fill=white] at (13.69,.45){shipped};
+\draw[->,rounded corners=2pt] (6.98,4.35) -- (6.84,4.35) -- (6.84,2.59) -| (8.37,2.33);
+\draw[->,rounded corners=2pt] (2.39,4.35)--(2.11,4.35) |- (w.west);
+\draw[line] (9.11,4.35)--node[above]{time}(14.67,4.35);
+\end{tikzpicture}
+\end{equation*}}

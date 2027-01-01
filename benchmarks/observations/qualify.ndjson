@@ -1,0 +1,2 @@
+{"drill":"pg_primary","standby":"held","row_security":"held","schema_drift":"held","late_commit":"exact","signed_bounds":"exact","source_restart":"revalidated"}
+{"drill":"mysql_primary","super_read_only":"held","grant_loss":"held","schema_drift":"held","late_commit":"exact","signed_bounds":"exact","source_restart":"revalidated"}

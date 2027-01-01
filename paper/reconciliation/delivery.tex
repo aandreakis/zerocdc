@@ -1,0 +1,153 @@
+\section{Per-sink delivery and recovery}\label{sec:delivery}
+
+Once a scan or hint lookup records pending work in SQLite, each
+sink applies its queued writes over the network while source rows
+continue to change. If an order advances from \state{paid} to
+\state{shipped} on the primary while OpenSearch has yet to
+acknowledge \state{paid}, the hub cannot recall the request
+already in flight and must not drop \state{shipped} when that
+first call completes. Figure~\ref{fig:successor} traces both
+updates through the search queue.
+
+\begin{figure*}[t]
+\drawing{alternatives/successor}
+\caption{Waiting versus attempted delivery on the search route.
+Slot~11 has been sent with \state{paid} and remains unchanged
+until resolved. A newer read creates slot~12 with
+\state{shipped}, which waits behind slot~11 and sends only
+after slot~11 resolves. The relational replica tracks its own
+queue independently and can already show \state{shipped}.}
+\label{fig:successor}
+\end{figure*}
+
+\subsection{Waiting writes and writes already in flight}
+
+Because ZeroCDC replicates current row state rather than
+intermediate history, an unsent update in a sink's queue can be
+replaced in place whenever a newer read returns a later value for
+the same key. Sending \state{paid} and then \state{shipped} when
+neither has left the hub would add network and indexing work
+without changing the final document. Once a request has been sent,
+however, OpenSearch may already have applied it even if its
+acknowledgment has yet to arrive, so an in-flight write can no
+longer be overwritten locally. In Figure~\ref{fig:successor}, the
+hub marks the first batch attempted in SQLite before sending it so
+a crash mid-call leaves a durable record of the dispatch. Slot~11
+retains \state{paid} while in flight and a later read of
+\state{shipped} enters waiting slot~12. Acknowledging slot~11
+clears only that slot, allowing slot~12 to send next. Each key
+therefore occupies at most one attempted slot and one waiting slot
+per sink. A brief configurable delay lets repeated updates to hot
+keys coalesce in the waiting slot before dispatch, whereas hints,
+repairs and immediate retries bypass that delay so callers and
+recovery loops do not wait unnecessarily.
+
+Each source table runs one coordinator alongside an independent
+delivery worker per sink. Keeping at most one batch in flight per
+worker prevents concurrent requests from racing out of order at a
+destination, while per-sink workers keep a slow response from
+OpenSearch from delaying PostgreSQL or ClickHouse. The hub tags
+each outbound request with its batch identifier and route
+configuration so a late reply from an earlier worker cannot clear
+a newer batch. It also persists whether post-write readback is
+required across a restart. Before sending a batch, the worker
+checks that the route is active and that any proposed deletions
+satisfy configured safeguards. Sending stays outside the SQLite
+transaction so network calls never hold local storage locks.
+
+A confirmed batch retires its attempted writes and runs a
+post-write readback whenever verification is required. If a
+request fails before leaving the process or a transactional sink
+confirms that its write rolled back, the hub knows the sink
+remained unchanged and either retries the write or drops it when a
+newer waiting value is already queued. A timeout after sending
+leaves the remote outcome unknown, so the hub retains the
+attempted write for verified recovery
+(Section~\ref{sec:ambiguous}). Within an otherwise successful
+batch, rows whose values fall outside a sink's domain or fail
+readback are recorded separately so one bad row does not block
+confirmed sibling writes.
+
+If the hub cannot save an outcome in SQLite, it stops sending
+batches to that sink until local storage recovers so in-flight
+outcomes are never lost. Transient network faults, HTTP~429 rate
+limits and temporary server or compaction errors retry with
+backoff (jittered on ordinary sink retries), whereas conditions
+that automatic retries cannot resolve safely, including permission
+or schema errors, empty-source detections, conflicting
+equal-version rows and deletion-limit breaches, hold the route.
+
+\subsection{Timeouts, retries and competing writers}
+\label{sec:ambiguous}
+
+When a sent request carrying \state{paid} times out, the sink may
+have applied it and lost the acknowledgment or the packet may
+still be in transit. Because the timeout alone cannot tell which
+happened, the hub keeps the attempted batch unchanged, flags its
+outcome as uncertain and marks the affected keys dirty for that
+sink. On restart, it applies the same rule to any batch still in
+flight. On retry, the hub reads back the affected rows after
+writing them. The dirty flags keep those keys eligible for
+follow-up checks even if the primary returns the same values,
+settling the uncertainty without a full table rescan.
+
+Even a clean readback proves agreement only at the moment of
+verification. On sinks that apply unversioned writes, if a retry
+of \state{paid} succeeds and the hub then writes \state{shipped},
+a delayed network copy of the original \state{paid} request can
+still arrive later and overwrite \state{shipped}, since no client
+can revoke bytes already handed to the network. Restoring
+\state{shipped} then requires a later write after the delayed
+request lands. Competing external writers create the same hazard:
+whenever an immediate readback disagrees with the value just
+written, the hub retires clean rows in the batch and schedules
+another visit for the conflicting key. By default, three
+consecutive batches with conflicting readbacks hold the route so
+the hub does not fight an active external writer indefinitely,
+while a clean batch resets the count. An external edit arriving
+after readback can still go unseen until the next audit or repair,
+which is why an empty delivery queue alone does not guarantee sink
+agreement.
+
+\subsection{When a sink falls behind}
+
+If ClickHouse becomes unavailable while PostgreSQL and OpenSearch
+remain healthy, repeated changes to an already queued key replace
+its waiting value, whereas updates across distinct keys can fill
+ClickHouse's queue (2,048 waiting keys by default). Once full, the
+hub preserves the queued writes and marks each additional changed
+key dirty for ClickHouse so later scans revisit it even if its
+primary value stops changing. Only when the local SQLite store
+reaches its configured size limit does the hub coalesce excess
+dirty keys into key ranges, bounding main-database growth during
+prolonged outages.
+
+Coalescing into ranges requires care if another spill occurs
+during range recovery. If a running pass has moved past a key when
+a new spill adds a range covering that key, widening the current
+range in place could let the pass finish without revisiting keys
+behind its cursor. Each route therefore keeps two separate
+recovery sets: an \emph{active} set for the running pass and a
+\emph{pending} set for ranges added mid-pass. Starting a pass
+promotes pending into active and clears pending, while finishing
+clears only active and starts another pass if pending is
+non-empty.
+
+\subsection{Sharing coordinator turns across sinks}
+
+Recovery and repair scans advance one page at a time, rotating
+past held or paused routes so an unavailable destination neither
+delays healthy sinks nor blocks shutdown. Errors or timeouts while
+listing keys from one sink stay isolated to that route without
+resetting the shared source connection. Checking for recovery and
+repair steps on every coordinator turn keeps hot-key updates from
+starving repairs of quiet keys. When a sink queue fills during
+recovery, the hub waits briefly for in-flight batches to free
+slots before ongoing scans claim them.
+
+Across restarts, transient retry counts stay in memory and reset
+on any committed outcome or restart, whereas safety-critical state
+including route holds, dirty keys, recovery ranges and in-flight
+attempts persists in SQLite. In bounded single-pass mode, the hub
+exits only after active repairs finish and every active sink
+drains its queue, dirty keys and recovery sets.

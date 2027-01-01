@@ -1,0 +1,38 @@
+{\setlength{\abovedisplayskip}{0pt}\setlength{\belowdisplayskip}{0pt}
+\begin{equation*}
+\begin{tikzpicture}[zc/canvas,
+  name/.style={zc/txt, zc/head},
+  value/.style={anchor=east, inner sep=0}]
+\newcommand{\snapmark}[2]{\draw[fill=white, draw=black, line width=.6pt] (#1,#2) circle[radius=2.45pt];}
+\newcommand{\hubmark}[2]{\fill[black!86] (#1,#2) ++(-.075,-.075) rectangle ++(.15,.15);}
+% Arguments: row, pair, Snapshot x, Hub x, Snapshot p95, Hub p95, Snapshot CPU, Hub CPU, mark.
+\newcommand{\drawpair}[9]{
+ \node[value] at (2.94,#1){#2};
+ \draw[black!55, line width=1pt] (#3,#1)--(#4,#1);
+ \snapmark{#3}{#1}\hubmark{#4}{#1}
+ \node[value] at (11.15,#1){#5};
+ \node[value] at (12.91,#1){#6};
+ \node[value] at (14.94,#1){#7};
+ \node[value] at (16.47,#1){#8};
+ \node[anchor=west, inner sep=0pt] at (2.99,#1){#9};}
+\node[name] at (.08,5.42) {Placement};
+\node[name] at (2.33,5.42) {Pair};
+\node[name] at (3.54,5.42) {Visibility p95 (ms)};
+\node[name] at (13.52,5.42) {Source CPU (s)};
+\draw[zc/divider] (3.54,5.17) -- (12.95,5.17) (13.52,5.17) -- (16.55,5.17);
+\foreach \i/\lab in {0/{1,500},1/{1,600},2/{1,700},3/{1,800},4/{1,900},5/{2,000}}{
+ \pgfmathsetmacro{\xx}{3.56+\i}
+ \draw[black!18] (\xx,-.2)--(\xx,4.39);
+ \node[zc/note, text=black!88] at (\xx,4.86) {\lab};}
+\foreach \x in {9.80,13.55}{
+ \snapmark{\x}{4.88}\node[zc/txt] at (\x+.18,4.88) {Snapshot};
+ \hubmark{\x+2.05}{4.88}\node[zc/txt] at (\x+2.23,4.88) {Hub};}
+\draw[black!63] (0,4.55)--(16.63,4.55) (0,-.28)--(16.63,-.28);
+\draw[black!32] (0,2.15)--(16.63,2.15);
+\node[name] at (.08,3.55) {Tail};
+\node[zc/note, zc/txt] at (.08,3.12) {above the range};
+\node[name] at (.08,1.15) {Inside};
+\node[zc/note, zc/txt] at (.08,.72) {within the range};
+\input{figures/warmed-data}
+\end{tikzpicture}
+\end{equation*}}

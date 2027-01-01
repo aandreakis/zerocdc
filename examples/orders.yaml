@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./zerocdc.schema.json
+source:
+  type: postgres
+  url_env: SOURCE_URL
+hub:
+  state_dir: .local/orders
+  interval_ms: 5000
+tables:
+  - name: public.orders
+    key: id
+    columns:
+      amount: int
+      status: text
+      day: date
+    routes:
+      - id: copy
+        sink: postgres
+        url_env: PG_TARGET_URL
+        target: replica.orders
+        deletes: mirror
+        removal_limit: 100

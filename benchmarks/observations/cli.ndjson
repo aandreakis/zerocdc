@@ -1,0 +1,13 @@
+{"drill": "join_during_seed", "wrong_endpoint": "denied", "owner": "exclusive", "fresh_cut": "exact"}
+{"drill": "sibling_grant", "healthy": "updated", "held": "recovered"}
+{"drill": "renew_held_scope", "original": 2, "new": 10, "batch": 4, "same_request": true, "remaining": 0}
+{"drill": "retry_completed", "new_work": false}
+{"drill": "source_rejection", "held_after_restart": true, "recovered": 2}
+{"drill": "guarded_empty", "mirror": 0, "preserved": 7}
+{"drill": "short_timer", "returned": true, "rows": 2}
+{"drill": "lost_reply", "identified": true, "created_on_retry": false}
+{"drill": "bounded_membership", "seed": 3, "unchanged": 2, "including_forced": 4}
+{"drill": "paced_control", "queue": 0, "busy_ms": 3013}
+{"drill": "preserve_policy", "live": "repaired", "extra": "preserved"}
+{"drill": "interrupted_attempt", "attempted_pages": 1, "reader": "exact", "uncertain": true}
+{"drill": "source_timeout", "unnecessary_publications": 0, "after_reconnect": [1, 1]}

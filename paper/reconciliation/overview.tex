@@ -1,0 +1,328 @@
+\section{Introduction}\label{sec:intro}
+
+It is common for applications to store canonical data in a primary
+database while maintaining derived copies in downstream datastores
+that each serve a distinct query workload. An order service, for example, may commit
+orders to PostgreSQL, index them in OpenSearch for customer lookup,
+replicate them to ClickHouse for analytics and maintain a copy in a
+second PostgreSQL database. Each downstream sink needs to stay
+aligned with the primary as orders are placed, updated or deleted.
+
+Having the application update the primary database and then write to
+each sink from the same request handler introduces a dual
+write~\cite{dualwrite2026}. If the process crashes between
+committing to PostgreSQL and updating OpenSearch or if concurrent
+writes and network retries reach the two stores in different orders,
+the index remains silently stale. Adding more sinks compounds the
+problem by giving every writing service more network calls to
+coordinate and more partial failures to recover from.
+
+Log-based change data capture (CDC) avoids application dual writes by
+letting the application commit once to the primary database while a
+connector tails the transaction log and propagates committed changes
+downstream. Because databases retain transaction logs for a bounded
+time or size, tailing the log captures only recent mutations rather
+than the full table history. Populating a newly added sink or
+repairing an existing one after downstream data loss or corruption
+therefore also requires copying existing rows from the source.
+Traditional snapshots can stall writes or hold back live
+events during a long table read, whereas DBLog-based incremental
+snapshots~\cite{dblog2020,debezium37,flinkcdc37} interleave
+primary-key chunks with the live log so replication keeps flowing.
+
+That architecture assumes that the pipeline is allowed to consume a
+transaction log and that the source exposes one. In practice, another team or vendor may manage the database,
+granting only a read-only SQL role while withholding replication-log
+access (such as replication slots in PostgreSQL or the binary log in
+MySQL). Database owners may
+also decline to host replication slots because an unconsumed slot can
+retain enough write-ahead log segments to exhaust primary
+storage~\cite{postgres17}. Other sources, such as key-value stores
+like Redis or internal services behind an HTTP API, expose no change
+stream at all. We focus on sources that support ordered primary-key
+queries with no source-log access.
+
+Without source-log access, one approach is to let applications write
+directly to a sink and run a background job to patch missed writes or
+backfill a new target. Because the application and the background job
+write to the sink independently with no shared synchronization point,
+the repair job can itself corrupt fresh state. If the job reads an
+order as \state{shipped} just before a live request updates the order
+to \state{delivered} in both the primary and the index, the slower
+job can arrive second, overwrite the index back to \state{shipped}
+and exit cleanly, leaving customers looking at stale delivery status.
+The same race arises whenever an initial backfill runs alongside live
+application writes to a new sink, so bootstrap, ongoing replication
+and repair must coordinate through a single writer per sink.
+
+We present ZeroCDC, a one-to-many state replication protocol that
+provides this synchronization point using read-only primary-key
+queries and no changes to the source schema. Applications commit only
+to the primary database while a single local \emph{hub} scans the
+source in small, rate-limited chunks, persists per-sink fingerprints and
+pending writes atomically in local SQLite storage and delivers
+updates to each sink through its own durable queue. Attaching a new
+sink starts an online chunked copy of existing rows without pausing
+updates to established sinks. Applications that control the write
+path can optionally send the hub a key-only hint after committing so
+the hub reads the authoritative row back from the primary before the
+next scan pass.
+
+Recording what the hub has read from the source still does not
+prove what a sink currently returns to readers. If an overdue retry
+from a legacy service or a manual edit alters a sink directly while
+the primary row stays unchanged, subsequent source scans see the same
+primary fingerprint as before and skip the row without repairing the
+sink. ZeroCDC closes this gap with a read-only three-way \emph{audit}
+comparing primary rows, the hub's remembered per-sink fingerprints
+and live sink rows. An on-demand \emph{Refresh} then repairs missing
+or mismatched rows in place and can also remove orphan rows. All
+repairs flow through the same per-sink queue as live updates.
+
+The price of operating without source-log access or primary triggers
+is recurring read load on the source. To characterize that trade-off
+in a controlled setting, we benchmark a two-core PostgreSQL primary
+holding a 100,000-row table feeding three sinks in local containers.
+At a steady 1,000 transactions per second with spare primary
+headroom, PostgreSQL sustains the full offered write rate with or
+without ZeroCDC, while the extra reads raise CPU use and commit
+latency. When
+eight unthrottled writers drive the two-core primary at peak
+throughput, background scanning reduces peak write throughput by
+23.5\% and emitting a key hint on
+every commit increases that reduction to 35.8\% even with batched
+read-backs. In a companion drift test with two PostgreSQL sinks, a three-way
+audit found all 120 injected discrepancies in the corrupted target.
+\emph{Refresh} fixed them in 120 logical writes and left the healthy
+sink untouched because compare-before-write skips rows that already
+agree.
+
+Our single-process Rust reference implementation supports SQL,
+ordered key-value and HTTP sources with a single ordered primary key.
+We formally verify the protocol's core safety and convergence
+properties in Lean~4 and TLA+. The source code, formal specifications
+and benchmark logs are available at
+\url{https://github.com/aandreakis/zerocdc}. We
+focus on replicating current row state, leaving composite primary
+keys, automated schema evolution, distributed hub failover and
+cross-table transactional snapshots outside the scope of this paper.
+Section~\ref{sec:choose} examines the guarantees obtainable from
+read-only queries. Sections~\ref{sec:overview} to~\ref{sec:repair}
+present the architecture and protocol, while
+Sections~\ref{sec:adapters} and~\ref{sec:migration} cover storage
+adapters and deployment migration. We evaluate the system in
+Section~\ref{sec:eval}, describe the formal verification in
+Section~\ref{sec:verified} and discuss related work in
+Section~\ref{sec:discuss}.
+
+\section{State replication without source-log access}
+\label{sec:choose}
+
+Querying a table directly observes current row state rather than
+intermediate transition history. If an order moves from
+\state{pending} to \state{paid} and back to \state{pending} between
+two reads, both queries return the same row as an order that never
+changed. Observing net state suffices for derived views such as a
+search index or cache that serve the latest record, whereas workflows
+that must act on every transition, such as issuing a payment receipt,
+require a durable record of each event. A transactional outbox records events in the application's
+committing transaction~\cite{dualwrite2026} to feed a common change
+log~\cite{olep2019} and database triggers capture row changes inside
+the engine. Both require permission to add schema
+objects on the primary, so neither is available on read-only SQL
+roles, key-value stores such as Redis or external HTTP APIs.
+
+When a pipeline can only read current rows, scanning an entire table
+on every pass adds steady read work, making it tempting to poll only
+for rows that appear new or modified since the last query. Both
+common cursor shortcuts can silently miss committed changes on a live
+database. A high-watermark poller that remembers the largest primary
+key seen so far and queries \id{WHERE pk > last\_seen} never revisits
+updates or deletes on earlier keys and can even skip inserts: if one
+transaction allocates key~41 and a concurrent transaction allocates
+key~42 and commits first, advancing the cursor to~42 permanently
+bypasses key~41 when it commits afterward.
+
+Polling \id{WHERE updated\_at > cursor} revisits modified rows when
+every writing path maintains an indexed timestamp column, making
+range reads inexpensive when few rows change. Because a hard delete
+removes the row outright, however, no timestamp remains for the query
+to return. Even for inserts and updates, databases that assign timestamps
+before commit let an earlier-stamped transaction commit after the
+poller passes a newer one. Adding a fixed lookback window still
+misses transactions whose commit delay exceeds
+it~\cite{jensen2001,loglesstheory2026}.
+
+\begin{table*}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{5.5pt}
+\renewcommand{\arraystretch}{1.10}
+\caption{Non-CDC synchronization approaches when source-log
+access is unavailable. Relational primaries continue writing
+their internal crash-recovery log in every approach.}
+\label{tab:nolog}
+\begin{tabularx}{\linewidth}{@{}L{3.40cm}L{2.45cm}L{2.25cm}L{2.10cm}L{2.85cm}Y@{}}
+\toprule
+Approach & Source setup & Live changes & Empty sink & Drift repair & Primary load\\
+\midrule
+Outbox or triggers & Table or trigger & Recorded events & Needs backfill & Drift unseen & Scales with writes\\
+Application dual writes~\cite{dualwrite2026} & All writing apps & Drops on crash & Needs backfill & Races live writes & No extra reads\\
+Timestamp polling~\cite{jensen2001} & Indexed timestamp & Misses deletes & If rows stamped & Drift unseen & Index range scan\\
+Snapshot diff~\cite{labio1996} & Read-only access & Current state & Full dump & Check or rebuild sink & Full dump bursts\\
+\textbf{ZeroCDC} & Read-only access & Current state & Online chunks & In-place repair & Bounded scan + reads\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Table~\ref{tab:nolog} compares non-CDC approaches across the full
+synchronization lifecycle: populating an empty sink with existing
+rows, keeping up with ongoing writes and repairing drift when a sink
+loses rows, holds wrong values or retains orphan rows. Outboxes,
+triggers and application dual writes only forward mutations that
+occur after they are enabled, so attaching a new sink months later
+still requires a separate backfill that must avoid racing live writes
+as described in Section~\ref{sec:intro}. Periodic snapshot differencing~\cite{labio1996} works with read-only
+source access, populates an empty sink on its first run and detects
+inserts, updates and deletes across successive dumps. Full table
+dumps create bursty primary load, while comparing two source copies
+leaves out-of-band sink corruption invisible unless the target is
+rebuilt.
+
+For a small table refreshed once a day with no competing downstream
+writes, reloading the target from a fresh snapshot can be simpler
+than running a continuous service. When sinks must track an actively written table and recover in place
+without a parallel rebuild or stale reload window, ZeroCDC shares
+one primary-key scan across them. It also inspects live destination
+rows during audits and repairs so intact rows with no pending writes are not rewritten.
+
+\subsection{What applications see}
+
+A sink can acknowledge a write before application queries observe its
+effect: OpenSearch buffers document updates until the next index
+refresh makes them searchable and ClickHouse can retain multiple
+versions of a key before background merges settle while an
+application view selects the latest row. ZeroCDC therefore defines
+agreement in terms of the reader query an application uses to inspect
+each sink. Each \emph{route} binds a source table, the subset of
+columns copied to a sink, the reader query used to check that sink
+and a deletion policy. Under the default \emph{preserve} policy, the
+hub inserts missing rows and updates mapped columns without ever
+deleting sink rows, which keeps replication safe when a target table
+also holds records written outside ZeroCDC. Under \emph{mirror}, the
+hub treats the target as owned by the source and removes rows
+confirmed absent at the primary behind the dedicated-target deletion
+safeguards in Section~\ref{sec:delete}.
+
+For any key whose copied source columns stop changing, such as an
+order that settles at \state{delivered} while other orders continue
+updating, our goal is that fresh reader queries against each sink
+eventually return those values and continue doing so, while a mirror
+eventually reflects confirmed absence as well. Per-key convergence requires complete, authoritative source reads so
+live rows are not mistaken for deletions. It also needs intact local
+hub storage, sufficient scan and delivery capacity and finite key
+churn within each pass so scans terminate despite concurrent
+inserts, plus key enumeration and deletion budget on mirrors.
+
+When an external writer or an overdue network retry leaves a sink
+stale, a repair write must reach that sink after the last interfering
+write. Because an out-of-band edit to an otherwise unchanged row does
+not alter the primary, it can persist until an operator runs an
+explicit \emph{Refresh} or enables periodic repairs. Finally, agreement holds per key rather than as an atomic cross-key
+snapshot. Because the hub walks primary keys in bounded page reads
+instead of holding one long transaction, two pages can reflect
+different instants. Readers may briefly observe part of a multi-row
+transaction while independent sinks catch up.
+
+\section{System architecture}\label{sec:overview}
+
+\begin{figure*}[t]
+\drawing{alternatives/topology}
+\caption{One local hub shares primary-key reads of the source
+across all three sinks and queues updates independently for each
+sink. Applications can optionally send key-only hints so the hub
+reads changed rows back from the source between scan pages.}
+\label{fig:topology}
+\end{figure*}
+
+Figure~\ref{fig:topology} illustrates how ZeroCDC connects the order
+service from Section~\ref{sec:intro} to its downstream stores.
+Applications commit changes only to PostgreSQL, while a single local
+hub reads the exemplary \id{orders} table and fans updates out to the
+relational replica, OpenSearch and ClickHouse. Instead of running a
+separate poller per sink and reading the same table three times, the
+hub reads each source page once, selects the columns configured for
+each route and compares a fingerprint of those columns against the
+fingerprint it remembers for that sink.
+
+Making fan-out reliable across heterogeneous sinks requires durable
+local coordination before any network write leaves the hub. When an
+order changes from \state{pending} to \state{paid}, all three sinks
+need the new status, yet the hub could crash or hit a sink timeout
+after updating OpenSearch and before updating the other two stores.
+Before dispatching any sink request, the hub therefore commits the
+updated per-sink fingerprints, the queued sink writes and its scan
+progress together in one local SQLite transaction. Each sink drains
+its own queue independently so OpenSearch can clear its acknowledged
+item while pending writes for slower sinks remain safely queued. For each source table, the hub serializes local recording of scans,
+hints and repairs so overlapping reads of the same key cannot
+overwrite remembered fingerprints out of order. Sink delivery
+workers run concurrently.
+
+ZeroCDC installs no helper tables, triggers or timestamp columns on
+the source. At startup and on reconnect, the hub validates the
+primary key and mapped column types against the source catalog so
+adding an unmapped column does not disturb existing routes, whereas
+changing the type of a replicated column halts all routes on that source table for
+re-qualification. Qualification also verifies that no mirror target
+overlaps any other configured source or sink, because a mirror
+deletes keys absent from its source and sharing a physical table
+could erase another route's rows or create a replication cycle.
+
+\subsection{Bootstrap, continuous replication and repair}
+
+When a new sink joins the hub, \emph{Bootstrap} schedules an online
+initial copy from the start of the table in primary-key order while
+applications continue writing to the primary and established delivery
+workers keep draining updates. Recording the next full scan pass
+prevents any partial shared pass from marking the initial copy
+complete early. Once
+bootstrapped, a route enters \emph{Follow}, where repeated source
+scans skip rows whose per-sink fingerprints have not changed and
+optional key-only hints from applications trigger targeted primary-key
+lookups between scan pages.
+
+After external interference, operators can run a read-only
+\emph{audit} to check sink agreement without changing data. To fix
+discrepancies in place, \emph{Refresh} compares live sink rows
+against the source over a single key, a key list, a key range or the
+whole table. Because
+Bootstrap, Follow, hints and Refresh all enqueue writes through the
+same durable per-sink queue in the hub, backfills and repairs cannot
+race ongoing updates and neither applications nor external repair
+scripts write directly to managed sinks.
+
+\subsection{Reading sources and writing sinks}
+
+The hub requires only three read operations from a source adapter:
+finding the current upper key, reading the next bounded page in
+primary-key order and looking up a batch of specific keys. On SQL
+sources, each query runs in its own short committed
+snapshot~\cite{berenson1995} rather than holding a transaction open
+across a full table scan, avoiding long-lived snapshots that retain
+old row versions and impede vacuuming on an active
+primary~\cite{postgres17}. The source
+interface must return every live row within each queried range
+because silent filtering, such as row-level security or a partial API
+view, produces the same result as a deleted row and cannot be
+distinguished from the outside. By contrast, failed queries,
+incomplete responses and undecodable values provide no evidence of
+deletion and never authorize removals, which also pass through the
+deletion guards in Section~\ref{sec:delete}.
+
+On the destination side, every sink adapter supports batched inserts
+and updates together with primary-key readback of mapped columns so
+the hub can resolve ambiguous retries and compare live sink values
+during audits and repairs. Sinks configured under the \emph{mirror}
+policy additionally support batched deletes and ordered enumeration
+of existing sink keys so covering sweeps can discover orphan rows
+that no longer exist at the primary.
